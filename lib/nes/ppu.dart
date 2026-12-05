@@ -105,6 +105,8 @@ class Ppu {
   int scanline = 0;
   int cycle = 0;
   int frame = 0;
+  int totalCycles = 0;
+  int nmiSetCycle = 0;
   bool nmi = false;
 
   int _sprite0HitX = -1;
@@ -234,6 +236,8 @@ class Ppu {
     scanline = 0;
     cycle = 0;
     frame = 0;
+    totalCycles = 0;
+    nmiSetCycle = 0;
     nmi = false;
     _sprite0HitX = -1;
     oam.fillRange(0, oam.length, 0);
@@ -331,7 +335,10 @@ class Ppu {
         final enablingNmi = (value & 0x80) != 0 && (ctrl & 0x80) == 0;
         ctrl = value;
         t = (t & 0xF3FF) | ((value & 0x03) << 10);
-        if (enablingNmi && (status & 0x80) != 0) nmi = true;
+        if (enablingNmi && (status & 0x80) != 0) {
+          nmi = true;
+          nmiSetCycle = totalCycles;
+        }
         break;
       case 1:
         mask = value;
@@ -378,9 +385,13 @@ class Ppu {
   }
 
   void _tick() {
+    totalCycles++;
     if (scanline == 241 && cycle == 1) {
       status |= 0x80;
-      if ((ctrl & 0x80) != 0) nmi = true;
+      if ((ctrl & 0x80) != 0) {
+        nmi = true;
+        nmiSetCycle = totalCycles;
+      }
     }
     if (scanline == 261 && cycle == 1) {
       status &= ~0xE0;

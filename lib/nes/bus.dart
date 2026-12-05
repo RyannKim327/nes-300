@@ -10,20 +10,40 @@ class NesBus {
   NesBus(this.cart) {
     apu = Apu(readMemory: read);
     ppu = Ppu(cart);
-    cpu = Cpu(read: read, write: write);
+    cpu = Cpu(read: _cpuRead, write: _cpuWrite);
   }
 
   final Cartridge cart;
   final Controller controller1 = Controller();
   final Controller controller2 = Controller();
   final Uint8List ram = Uint8List(0x800);
+  int _cpuBusCycles = 0;
 
   late final Apu apu;
   late final Cpu cpu;
   late final Ppu ppu;
 
+  int takeCpuBusCycles() {
+    final count = _cpuBusCycles;
+    _cpuBusCycles = 0;
+    return count;
+  }
+
+  int _cpuRead(int address) {
+    _cpuBusCycles++;
+    ppu.step(3);
+    return read(address);
+  }
+
+  void _cpuWrite(int address, int value) {
+    _cpuBusCycles++;
+    ppu.step(3);
+    write(address, value);
+  }
+
   void reset() {
     ram.fillRange(0, ram.length, 0);
+    _cpuBusCycles = 0;
     controller1.reset();
     controller2.reset();
     ppu.reset();

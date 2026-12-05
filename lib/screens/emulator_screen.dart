@@ -245,8 +245,8 @@ class _EmulatorScreenState extends State<EmulatorScreen>
         key == LogicalKeyboardKey.keyD) {
       return Controller.buttonRight;
     }
-    if (key == LogicalKeyboardKey.keyJ) return Controller.buttonA;
-    if (key == LogicalKeyboardKey.keyK) return Controller.buttonB;
+    if (key == LogicalKeyboardKey.keyK) return Controller.buttonA;
+    if (key == LogicalKeyboardKey.keyJ) return Controller.buttonB;
     if (key == LogicalKeyboardKey.enter) return Controller.buttonStart;
     if (key == LogicalKeyboardKey.shiftLeft ||
         key == LogicalKeyboardKey.shiftRight) {
@@ -261,7 +261,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
       return KeyEventResult.handled;
     }
     final pressed = event is! KeyUpEvent;
-    if (event.logicalKey == LogicalKeyboardKey.keyU) {
+    if (event.logicalKey == LogicalKeyboardKey.keyI) {
       _noteInteraction();
       _turboA = pressed;
       if (pressed) {
@@ -272,7 +272,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
       }
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.keyI) {
+    if (event.logicalKey == LogicalKeyboardKey.keyU) {
       _noteInteraction();
       _turboB = pressed;
       if (pressed) {
@@ -397,7 +397,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
           height: 32,
           onChanged: (pressed) => _setButton(Controller.buttonSelect, pressed),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 14),
         _PadButton(
           label: 'START',
           width: 74,
@@ -414,19 +414,15 @@ class _EmulatorScreenState extends State<EmulatorScreen>
       children: [
         _PadButton(
           label: 'B',
-          width: 74,
-          height: 32,
           idleColor: const Color(0xFFB71C1C),
           activeColor: const Color(0xFFFF5252),
           foregroundColor: Colors.white,
           activeForegroundColor: Colors.white,
           onChanged: _setPadTurboB,
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 14),
         _PadButton(
           label: 'A',
-          width: 74,
-          height: 32,
           idleColor: const Color(0xFFB71C1C),
           activeColor: const Color(0xFFFF5252),
           foregroundColor: Colors.white,

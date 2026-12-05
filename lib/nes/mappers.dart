@@ -52,6 +52,14 @@ Mapper createMapper(
   required int mirroring,
 }) {
   switch (number) {
+    case 1:
+      return Mapper1(
+        prg: prg,
+        chr: chr,
+        chrRam: chrRam,
+        fourScreen: fourScreen,
+        initialMirroring: mirroring,
+      );
     case 2:
       return Mapper2(
         prg: prg,
@@ -168,6 +176,123 @@ class Mapper0 extends Mapper {
 
   @override
   int readChr(int addr) => chr[addr % chr.length];
+}
+
+class Mapper1 extends Mapper {
+  Mapper1({
+    required super.prg,
+    required super.chr,
+    required super.chrRam,
+    required super.fourScreen,
+    required super.initialMirroring,
+  });
+
+  int shiftRegister = 0x10;
+  int control = 0x0C;
+  int chrBank0 = 0;
+  int chrBank1 = 0;
+  int prgBank = 0;
+
+  @override
+  int get number => 1;
+
+  @override
+  String get name => 'MMC1';
+
+  @override
+  int readPrg(int addr) {
+    final banks16 = prg.length ~/ 0x4000;
+    if (banks16 <= 1) {
+      return prg[addr & 0x3FFF];
+    }
+    final mode = (control >> 2) & 0x03;
+    int bank;
+    if (mode == 0 || mode == 1) {
+      final base = prgBank & 0x0E;
+      bank = addr < 0xC000 ? base : base + 1;
+    } else if (mode == 2) {
+      bank = addr < 0xC000 ? 0 : (prgBank & 0x0F);
+    } else {
+      bank = addr < 0xC000 ? (prgBank & 0x0F) : (banks16 - 1);
+    }
+    return prg[((bank % banks16) * 0x4000) + (addr & 0x3FFF)];
+  }
+
+  int _chrOffset(int addr) {
+    final banks4 = chr.length ~/ 0x1000;
+    final a = addr & 0x1FFF;
+    int bank;
+    if ((control & 0x10) == 0) {
+      final base = chrBank0 & 0x1E;
+      bank = a < 0x1000 ? base : base + 1;
+    } else {
+      bank = a < 0x1000 ? chrBank0 : chrBank1;
+    }
+    return ((bank % banks4) * 0x1000) + (a & 0x0FFF);
+  }
+
+  @override
+  int readChr(int addr) => chr[_chrOffset(addr)];
+
+  @override
+  void writeChr(int addr, int value) {
+    if (chrRam && chr.isNotEmpty) {
+      chr[_chrOffset(addr)] = value;
+    }
+  }
+
+  @override
+  void writeCpu(int addr, int value) {
+    if (addr < 0x8000) return;
+    if ((value & 0x80) != 0) {
+      shiftRegister = 0x10;
+      control |= 0x0C;
+      return;
+    }
+    final complete = (shiftRegister & 1) != 0;
+    shiftRegister = (shiftRegister >> 1) | ((value & 1) << 4);
+    if (!complete) return;
+
+    final regValue = shiftRegister & 0x1F;
+    shiftRegister = 0x10;
+    switch ((addr >> 13) & 0x03) {
+      case 0:
+        control = regValue;
+        switch (control & 0x03) {
+          case 0:
+            mirroring = mirrorSingle0;
+            break;
+          case 1:
+            mirroring = mirrorSingle1;
+            break;
+          case 2:
+            mirroring = mirrorVertical;
+            break;
+          case 3:
+            mirroring = mirrorHorizontal;
+            break;
+        }
+        break;
+      case 1:
+        chrBank0 = regValue;
+        break;
+      case 2:
+        chrBank1 = regValue;
+        break;
+      case 3:
+        prgBank = regValue;
+        break;
+    }
+  }
+
+  @override
+  void reset() {
+    shiftRegister = 0x10;
+    control = 0x0C;
+    chrBank0 = 0;
+    chrBank1 = 0;
+    prgBank = 0;
+  }
 }
 
 class Mapper2 extends Mapper {
@@ -459,7 +584,9 @@ class Mapper87 extends Mapper {
 
   @override
   void writeCpu(int addr, int value) {
-    if (addr >= 0x6000 && addr < 0x8000) chrBank = value & 0x03;
+    if (addr >= 0x6000 && addr < 0x8000) {
+      chrBank = ((value & 0x01) << 1) | ((value & 0x02) >> 1);
+    }
   }
 }
 

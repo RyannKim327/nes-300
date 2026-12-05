@@ -56,7 +56,19 @@ class Cartridge {
         : _take(data, offset + prgSize, chrSize);
     final fourScreen = (flags6 & 0x08) != 0;
     final mirroring = (flags6 & 0x01) != 0 ? mirrorVertical : mirrorHorizontal;
-    final mapperNumber = (flags7 & 0xF0) | (flags6 >> 4);
+    final isNes2 = (flags7 & 0x0C) == 0x08;
+    var dirtyHeader = false;
+    if (!isNes2) {
+      for (var i = 8; i < 16; i++) {
+        if (data[i] != 0) {
+          dirtyHeader = true;
+          break;
+        }
+      }
+    }
+    final mapperNumber = dirtyHeader
+        ? (flags6 >> 4)
+        : ((flags7 & 0xF0) | (flags6 >> 4));
 
     final mapper = createMapper(
       mapperNumber,

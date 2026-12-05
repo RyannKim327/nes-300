@@ -25,11 +25,16 @@ class Nes {
   }
 
   void step() {
+    bus.takeCpuBusCycles();
     final cycles = bus.cpu.step();
+    final busCycles = bus.takeCpuBusCycles();
     bus.apu.step(cycles);
-    bus.ppu.step(cycles * 3);
+    final remaining = cycles - busCycles;
+    if (remaining > 0) {
+      bus.ppu.step(remaining * 3);
+    }
     bus.cart.cpuCycle(cycles);
-    if (bus.ppu.nmi) {
+    if (bus.ppu.nmi && (bus.ppu.totalCycles - bus.ppu.nmiSetCycle) >= 3) {
       bus.ppu.nmi = false;
       bus.cpu.nmi();
     }
