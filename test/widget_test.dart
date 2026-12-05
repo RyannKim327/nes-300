@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:game300/main.dart';
-import 'package:game300/screens/page_screen.dart';
+import 'package:nes300/main.dart';
+import 'package:nes300/screens/page_screen.dart';
 
 void main() {
   testWidgets('library page renders', (tester) async {
-    await tester.pumpWidget(const Game300App());
+    await tester.pumpWidget(const Nes300App());
 
-    expect(find.text('300 Games'), findsOneWidget);
+    expect(find.text('NES300'), findsOneWidget);
     expect(find.text('Page 01'), findsOneWidget);
   });
 

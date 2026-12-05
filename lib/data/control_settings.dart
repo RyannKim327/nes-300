@@ -3,66 +3,99 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 enum DpadStyle { cross, analog }
 
+enum ControlsVisibility { show, autoHide, hidden }
+
 class ControlSettings extends ChangeNotifier {
   ControlSettings._();
 
   static final ControlSettings instance = ControlSettings._();
 
-  static const String _kShowTurboA = 'controls.showTurboA';
-  static const String _kShowTurboB = 'controls.showTurboB';
+  static const String _kShowTurbo = 'controls.showTurbo';
+  static const String _kLegacyShowTurboA = 'controls.showTurboA';
+  static const String _kLegacyShowTurboB = 'controls.showTurboB';
   static const String _kDpadStyle = 'controls.dpadStyle';
+  static const String _kVisibility = 'controls.visibility';
   static const String _kLeftX = 'controls.leftX';
   static const String _kLeftY = 'controls.leftY';
   static const String _kRightX = 'controls.rightX';
   static const String _kRightY = 'controls.rightY';
+  static const String _kSelectStartX = 'controls.selectStartX';
+  static const String _kSelectStartY = 'controls.selectStartY';
+  static const String _kTurboX = 'controls.turboX';
+  static const String _kTurboY = 'controls.turboY';
 
-  static const Offset _defaultLeft = Offset(0.16, 0.82);
-  static const Offset _defaultRight = Offset(0.82, 0.78);
+  static const Offset _defaultNav = Offset(0.16, 0.82);
+  static const Offset _defaultAction = Offset(0.82, 0.78);
+  static const Offset _defaultSelectStart = Offset(0.5, 0.9);
+  static const Offset _defaultTurbo = Offset(0.82, 0.62);
 
   SharedPreferences? _prefs;
-  bool _showTurboA = false;
-  bool _showTurboB = false;
+  bool _showTurbo = false;
   DpadStyle _dpadStyle = DpadStyle.cross;
-  Offset _leftCenter = _defaultLeft;
-  Offset _rightCenter = _defaultRight;
+  ControlsVisibility _visibility = ControlsVisibility.show;
+  Offset _navCenter = _defaultNav;
+  Offset _actionCenter = _defaultAction;
+  Offset _selectStartCenter = _defaultSelectStart;
+  Offset _turboCenter = _defaultTurbo;
 
-  bool get showTurboA => _showTurboA;
-  bool get showTurboB => _showTurboB;
+  bool get showTurbo => _showTurbo;
   DpadStyle get dpadStyle => _dpadStyle;
-  Offset get leftCenter => _leftCenter;
-  Offset get rightCenter => _rightCenter;
+  ControlsVisibility get visibility => _visibility;
+  Offset get navCenter => _navCenter;
+  Offset get actionCenter => _actionCenter;
+  Offset get selectStartCenter => _selectStartCenter;
+  Offset get turboCenter => _turboCenter;
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     _prefs = prefs;
-    _showTurboA = prefs.getBool(_kShowTurboA) ?? false;
-    _showTurboB = prefs.getBool(_kShowTurboB) ?? false;
+    _showTurbo =
+        prefs.getBool(_kShowTurbo) ??
+        ((prefs.getBool(_kLegacyShowTurboA) ?? false) ||
+            (prefs.getBool(_kLegacyShowTurboB) ?? false));
     _dpadStyle = prefs.getString(_kDpadStyle) == 'analog'
         ? DpadStyle.analog
         : DpadStyle.cross;
-    _leftCenter = Offset(
-      prefs.getDouble(_kLeftX) ?? _defaultLeft.dx,
-      prefs.getDouble(_kLeftY) ?? _defaultLeft.dy,
+    _visibility = switch (prefs.getString(_kVisibility)) {
+      'autoHide' => ControlsVisibility.autoHide,
+      'hidden' => ControlsVisibility.hidden,
+      _ => ControlsVisibility.show,
+    };
+    _navCenter = Offset(
+      prefs.getDouble(_kLeftX) ?? _defaultNav.dx,
+      prefs.getDouble(_kLeftY) ?? _defaultNav.dy,
     );
-    _rightCenter = Offset(
-      prefs.getDouble(_kRightX) ?? _defaultRight.dx,
-      prefs.getDouble(_kRightY) ?? _defaultRight.dy,
+    _actionCenter = Offset(
+      prefs.getDouble(_kRightX) ?? _defaultAction.dx,
+      prefs.getDouble(_kRightY) ?? _defaultAction.dy,
+    );
+    _selectStartCenter = Offset(
+      prefs.getDouble(_kSelectStartX) ?? _defaultSelectStart.dx,
+      prefs.getDouble(_kSelectStartY) ?? _defaultSelectStart.dy,
+    );
+    _turboCenter = Offset(
+      prefs.getDouble(_kTurboX) ?? _defaultTurbo.dx,
+      prefs.getDouble(_kTurboY) ?? _defaultTurbo.dy,
     );
     notifyListeners();
   }
 
-  Future<void> setShowTurboA(bool value) async {
-    if (_showTurboA == value) return;
-    _showTurboA = value;
+  Future<void> setShowTurbo(bool value) async {
+    if (_showTurbo == value) return;
+    _showTurbo = value;
     notifyListeners();
-    await _prefs?.setBool(_kShowTurboA, value);
+    await _prefs?.setBool(_kShowTurbo, value);
   }
 
-  Future<void> setShowTurboB(bool value) async {
-    if (_showTurboB == value) return;
-    _showTurboB = value;
+  Future<void> setVisibility(ControlsVisibility value) async {
+    if (_visibility == value) return;
+    _visibility = value;
     notifyListeners();
-    await _prefs?.setBool(_kShowTurboB, value);
+    await _prefs?.setString(_kVisibility, switch (value) {
+      ControlsVisibility.autoHide => 'autoHide',
+      ControlsVisibility.hidden => 'hidden',
+      ControlsVisibility.show => 'show',
+    });
   }
 
   Future<void> setDpadStyle(DpadStyle value) async {
@@ -75,28 +108,44 @@ class ControlSettings extends ChangeNotifier {
     );
   }
 
-  void setLeftCenter(Offset value) {
-    _leftCenter = value;
+  void setNavCenter(Offset value) {
+    _navCenter = value;
     notifyListeners();
   }
 
-  void setRightCenter(Offset value) {
-    _rightCenter = value;
+  void setActionCenter(Offset value) {
+    _actionCenter = value;
+    notifyListeners();
+  }
+
+  void setSelectStartCenter(Offset value) {
+    _selectStartCenter = value;
+    notifyListeners();
+  }
+
+  void setTurboCenter(Offset value) {
+    _turboCenter = value;
     notifyListeners();
   }
 
   Future<void> savePositions() async {
     final prefs = _prefs;
     if (prefs == null) return;
-    await prefs.setDouble(_kLeftX, _leftCenter.dx);
-    await prefs.setDouble(_kLeftY, _leftCenter.dy);
-    await prefs.setDouble(_kRightX, _rightCenter.dx);
-    await prefs.setDouble(_kRightY, _rightCenter.dy);
+    await prefs.setDouble(_kLeftX, _navCenter.dx);
+    await prefs.setDouble(_kLeftY, _navCenter.dy);
+    await prefs.setDouble(_kRightX, _actionCenter.dx);
+    await prefs.setDouble(_kRightY, _actionCenter.dy);
+    await prefs.setDouble(_kSelectStartX, _selectStartCenter.dx);
+    await prefs.setDouble(_kSelectStartY, _selectStartCenter.dy);
+    await prefs.setDouble(_kTurboX, _turboCenter.dx);
+    await prefs.setDouble(_kTurboY, _turboCenter.dy);
   }
 
   Future<void> resetPositions() async {
-    _leftCenter = _defaultLeft;
-    _rightCenter = _defaultRight;
+    _navCenter = _defaultNav;
+    _actionCenter = _defaultAction;
+    _selectStartCenter = _defaultSelectStart;
+    _turboCenter = _defaultTurbo;
     notifyListeners();
     await savePositions();
   }

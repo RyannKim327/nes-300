@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "ph.mpop" "\0"
-            VALUE "FileDescription", "game300" "\0"
+            VALUE "FileDescription", "NES300" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "game300" "\0"
+            VALUE "InternalName", "NES300" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 ph.mpop. All rights reserved." "\0"
-            VALUE "OriginalFilename", "game300.exe" "\0"
-            VALUE "ProductName", "game300" "\0"
+            VALUE "OriginalFilename", "nes300.exe" "\0"
+            VALUE "ProductName", "NES300" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

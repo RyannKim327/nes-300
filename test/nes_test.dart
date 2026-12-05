@@ -2,9 +2,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:game300/data/games.dart';
-import 'package:game300/nes/cartridge.dart';
-import 'package:game300/nes/nes.dart';
+import 'package:nes300/data/games.dart';
+import 'package:nes300/nes/cartridge.dart';
+import 'package:nes300/nes/nes.dart';
 
 void main() {
   test('all 150 ROMs parse', () {

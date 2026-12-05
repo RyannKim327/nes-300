@@ -19,16 +19,36 @@ class ControlSettingsScreen extends StatelessWidget {
             children: [
               const _SectionHeader('On-screen buttons'),
               SwitchListTile(
-                title: const Text('Turbo A button'),
-                subtitle: const Text('Rapid-fire A while held'),
-                value: settings.showTurboA,
-                onChanged: (value) => settings.setShowTurboA(value),
+                title: const Text('Turbo keys'),
+                subtitle: const Text('Show rapid-fire A and B buttons'),
+                value: settings.showTurbo,
+                onChanged: (value) => settings.setShowTurbo(value),
               ),
-              SwitchListTile(
-                title: const Text('Turbo B button'),
-                subtitle: const Text('Rapid-fire B while held'),
-                value: settings.showTurboB,
-                onChanged: (value) => settings.setShowTurboB(value),
+              const Divider(),
+              const _SectionHeader('Control visibility'),
+              _VisibilityTile(
+                icon: Icons.visibility,
+                title: 'Always show',
+                subtitle: 'Keep the controls on screen at all times',
+                value: ControlsVisibility.show,
+                selected: settings.visibility,
+                onSelected: settings.setVisibility,
+              ),
+              _VisibilityTile(
+                icon: Icons.timer_outlined,
+                title: 'Auto hide',
+                subtitle: 'Controls fade away after a few seconds',
+                value: ControlsVisibility.autoHide,
+                selected: settings.visibility,
+                onSelected: settings.setVisibility,
+              ),
+              _VisibilityTile(
+                icon: Icons.visibility_off,
+                title: 'Hidden',
+                subtitle: 'Start hidden; tap the game screen to show controls',
+                value: ControlsVisibility.hidden,
+                selected: settings.visibility,
+                onSelected: settings.setVisibility,
               ),
               const Divider(),
               const _SectionHeader('Direction control'),
@@ -63,13 +83,49 @@ class ControlSettingsScreen extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.open_with),
                   title: const Text('Move controls'),
-                  subtitle: const Text('Drag the pads in the game screen'),
+                  subtitle: const Text(
+                    'Drag each control group in the game screen',
+                  ),
                   onTap: () => Navigator.of(context).pop(true),
                 ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+class _VisibilityTile extends StatelessWidget {
+  const _VisibilityTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final ControlsVisibility value;
+  final ControlsVisibility selected;
+  final void Function(ControlsVisibility) onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final isSelected = value == selected;
+    final scheme = Theme.of(context).colorScheme;
+    return ListTile(
+      leading: Icon(icon, color: isSelected ? scheme.primary : null),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: Icon(
+        isSelected ? Icons.check_circle : Icons.circle_outlined,
+        color: isSelected ? scheme.primary : null,
+      ),
+      onTap: () => onSelected(value),
     );
   }
 }

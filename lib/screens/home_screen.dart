@@ -9,22 +9,69 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pages = pageCovers.keys.toList()..sort();
+    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('300 Games'), centerTitle: false),
-      body: GridView.builder(
-        padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 360,
-          mainAxisSpacing: 16,
-          crossAxisSpacing: 16,
-          childAspectRatio: 16 / 11,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      'assets/branding/logo.png',
+                      width: 52,
+                      height: 52,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const SizedBox(width: 52, height: 52),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'NES300',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.5,
+                        ),
+                      ),
+                      Text(
+                        '${games.length} NES classics',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: GridView.builder(
+                padding: const EdgeInsets.all(16),
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 360,
+                  mainAxisSpacing: 16,
+                  crossAxisSpacing: 16,
+                  childAspectRatio: 16 / 11,
+                ),
+                itemCount: pages.length,
+                itemBuilder: (context, index) {
+                  final page = pages[index];
+                  final count = games.where((game) => game.page == page).length;
+                  return _PageCard(
+                    page: page,
+                    cover: pageCovers[page]!,
+                    count: count,
+                  );
+                },
+              ),
+            ),
+          ],
         ),
-        itemCount: pages.length,
-        itemBuilder: (context, index) {
-          final page = pages[index];
-          final count = games.where((game) => game.page == page).length;
-          return _PageCard(page: page, cover: pageCovers[page]!, count: count);
-        },
       ),
     );
   }

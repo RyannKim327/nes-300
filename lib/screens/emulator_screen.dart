@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -28,6 +29,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
   static const int _width = 256;
   static const int _height = 224;
   static const int _cropTop = 8;
+  static const Duration _autoHideDelay = Duration(seconds: 4);
 
   late final Ticker _ticker;
   final Uint8List _pixels = Uint8List(_width * _height * 4);
@@ -46,6 +48,8 @@ class _EmulatorScreenState extends State<EmulatorScreen>
   bool _turboPhase = false;
   int _turboCounter = 0;
   bool _editingLayout = false;
+  Timer? _autoHideTimer;
+  ControlsVisibility _lastVisibility = ControlsVisibility.show;
 
   bool get _mobile =>
       !kIsWeb &&
@@ -55,16 +59,31 @@ class _EmulatorScreenState extends State<EmulatorScreen>
   @override
   void initState() {
     super.initState();
+    final settings = ControlSettings.instance;
+    _lastVisibility = settings.visibility;
+    _overlaysVisible = settings.visibility != ControlsVisibility.hidden;
     _ticker = createTicker(_onTick);
-    ControlSettings.instance.addListener(_onSettingsChanged);
+    settings.addListener(_onSettingsChanged);
     if (_mobile) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     }
+    _scheduleAutoHide();
     _load();
   }
 
   void _onSettingsChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final visibility = ControlSettings.instance.visibility;
+    if (visibility != _lastVisibility) {
+      _lastVisibility = visibility;
+      _autoHideTimer?.cancel();
+      setState(() {
+        _overlaysVisible = visibility != ControlsVisibility.hidden;
+      });
+      _scheduleAutoHide();
+    } else {
+      setState(() {});
+    }
   }
 
   Future<void> _load() async {
@@ -151,7 +170,33 @@ class _EmulatorScreenState extends State<EmulatorScreen>
   }
 
   void _setButton(int button, bool pressed) {
+    _noteInteraction();
     _nes?.controller1.setButton(button, pressed);
+  }
+
+  void _noteInteraction() {
+    if (!mounted) return;
+    if (ControlSettings.instance.visibility != ControlsVisibility.autoHide) {
+      return;
+    }
+    if (!_overlaysVisible || _editingLayout) return;
+    _scheduleAutoHide();
+  }
+
+  void _scheduleAutoHide() {
+    _autoHideTimer?.cancel();
+    if (!mounted || _editingLayout || !_overlaysVisible) return;
+    if (ControlSettings.instance.visibility != ControlsVisibility.autoHide) {
+      return;
+    }
+    _autoHideTimer = Timer(_autoHideDelay, () {
+      if (!mounted) return;
+      if (ControlSettings.instance.visibility != ControlsVisibility.autoHide) {
+        return;
+      }
+      if (!_overlaysVisible) return;
+      setState(() => _overlaysVisible = false);
+    });
   }
 
   void _updateTurbo() {
@@ -217,6 +262,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
     }
     final pressed = event is! KeyUpEvent;
     if (event.logicalKey == LogicalKeyboardKey.keyU) {
+      _noteInteraction();
       _turboA = pressed;
       if (pressed) {
         _turboPhase = true;
@@ -227,6 +273,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.keyI) {
+      _noteInteraction();
       _turboB = pressed;
       if (pressed) {
         _turboPhase = true;
@@ -242,11 +289,16 @@ class _EmulatorScreenState extends State<EmulatorScreen>
     return KeyEventResult.handled;
   }
 
-  void _toggleOverlays() {
+  void _handleSurfaceTap() {
+    if (ControlSettings.instance.visibility == ControlsVisibility.show) {
+      return;
+    }
     setState(() => _overlaysVisible = !_overlaysVisible);
+    _scheduleAutoHide();
   }
 
   Future<void> _openSettings() async {
+    _autoHideTimer?.cancel();
     final edit = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (context) =>
@@ -260,9 +312,11 @@ class _EmulatorScreenState extends State<EmulatorScreen>
         _overlaysVisible = true;
       });
     }
+    _scheduleAutoHide();
   }
 
   void _startEditing() {
+    _autoHideTimer?.cancel();
     setState(() {
       _editingLayout = true;
       _overlaysVisible = true;
@@ -272,6 +326,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
   void _finishEditing() {
     ControlSettings.instance.savePositions();
     setState(() => _editingLayout = false);
+    _scheduleAutoHide();
   }
 
   Offset _topLeft(Offset center, Size canvas, Size box) {
@@ -315,70 +370,68 @@ class _EmulatorScreenState extends State<EmulatorScreen>
     return _DPad(onChanged: _setButton);
   }
 
-  Widget _actionPad() {
-    final settings = ControlSettings.instance;
-    final showTurbo = settings.showTurboA || settings.showTurboB;
-    return Column(
+  Widget _abPad() {
+    return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _PadButton(
-              label: 'B',
-              onChanged: (pressed) => _setButton(Controller.buttonB, pressed),
-            ),
-            const SizedBox(width: 14),
-            _PadButton(
-              label: 'A',
-              onChanged: (pressed) => _setButton(Controller.buttonA, pressed),
-            ),
-          ],
+        _PadButton(
+          label: 'B',
+          onChanged: (pressed) => _setButton(Controller.buttonB, pressed),
         ),
-        if (showTurbo) ...[
-          const SizedBox(height: 10),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (settings.showTurboB)
-                _PadButton(
-                  label: 'TURBO B',
-                  width: 74,
-                  height: 32,
-                  onChanged: _setPadTurboB,
-                ),
-              if (settings.showTurboA && settings.showTurboB)
-                const SizedBox(width: 10),
-              if (settings.showTurboA)
-                _PadButton(
-                  label: 'TURBO A',
-                  width: 74,
-                  height: 32,
-                  onChanged: _setPadTurboA,
-                ),
-            ],
-          ),
-        ],
-        const SizedBox(height: 10),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _PadButton(
-              label: 'SELECT',
-              width: 74,
-              height: 32,
-              onChanged: (pressed) =>
-                  _setButton(Controller.buttonSelect, pressed),
-            ),
-            const SizedBox(width: 10),
-            _PadButton(
-              label: 'START',
-              width: 74,
-              height: 32,
-              onChanged: (pressed) =>
-                  _setButton(Controller.buttonStart, pressed),
-            ),
-          ],
+        const SizedBox(width: 14),
+        _PadButton(
+          label: 'A',
+          onChanged: (pressed) => _setButton(Controller.buttonA, pressed),
+        ),
+      ],
+    );
+  }
+
+  Widget _selectStartPad() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _PadButton(
+          label: 'SELECT',
+          width: 74,
+          height: 32,
+          onChanged: (pressed) => _setButton(Controller.buttonSelect, pressed),
+        ),
+        const SizedBox(width: 10),
+        _PadButton(
+          label: 'START',
+          width: 74,
+          height: 32,
+          onChanged: (pressed) => _setButton(Controller.buttonStart, pressed),
+        ),
+      ],
+    );
+  }
+
+  Widget _turboPad() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _PadButton(
+          label: 'B',
+          width: 74,
+          height: 32,
+          idleColor: const Color(0xFFB71C1C),
+          activeColor: const Color(0xFFFF5252),
+          foregroundColor: Colors.white,
+          activeForegroundColor: Colors.white,
+          onChanged: _setPadTurboB,
+        ),
+        const SizedBox(width: 10),
+        _PadButton(
+          label: 'A',
+          width: 74,
+          height: 32,
+          idleColor: const Color(0xFFB71C1C),
+          activeColor: const Color(0xFFFF5252),
+          foregroundColor: Colors.white,
+          activeForegroundColor: Colors.white,
+          onChanged: _setPadTurboA,
         ),
       ],
     );
@@ -406,8 +459,34 @@ class _EmulatorScreenState extends State<EmulatorScreen>
     );
   }
 
+  Widget _cluster({
+    required Size canvas,
+    required Offset center,
+    required Size box,
+    required Widget child,
+    required void Function(Offset) onMoved,
+  }) {
+    final topLeft = _topLeft(center, canvas, box);
+    return Positioned(
+      left: topLeft.dx,
+      top: topLeft.dy,
+      width: box.width,
+      height: box.height,
+      child: _movable(
+        onDrag: (details) =>
+            _dragCluster(center, details.delta, canvas, box, onMoved),
+        child: Center(child: child),
+      ),
+    );
+  }
+
   Widget _buildControls() {
     final settings = ControlSettings.instance;
+    const navBox = Size(152, 152);
+    const actionBox = Size(118, 60);
+    const selectStartBox = Size(174, 48);
+    const turboBox = Size(174, 48);
+    final showTurbo = settings.showTurbo;
     return Positioned.fill(
       child: IgnorePointer(
         ignoring: !_overlaysVisible,
@@ -418,48 +497,37 @@ class _EmulatorScreenState extends State<EmulatorScreen>
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final canvas = constraints.biggest;
-                const leftBox = Size(152, 152);
-                const rightBox = Size(176, 176);
-                final leftTop = _topLeft(settings.leftCenter, canvas, leftBox);
-                final rightTop = _topLeft(
-                  settings.rightCenter,
-                  canvas,
-                  rightBox,
-                );
                 return Stack(
                   children: [
-                    Positioned(
-                      left: leftTop.dx,
-                      top: leftTop.dy,
-                      width: leftBox.width,
-                      height: leftBox.height,
-                      child: _movable(
-                        onDrag: (details) => _dragCluster(
-                          settings.leftCenter,
-                          details.delta,
-                          canvas,
-                          leftBox,
-                          settings.setLeftCenter,
-                        ),
-                        child: Center(child: _directionPad()),
-                      ),
+                    _cluster(
+                      canvas: canvas,
+                      center: settings.navCenter,
+                      box: navBox,
+                      child: _directionPad(),
+                      onMoved: settings.setNavCenter,
                     ),
-                    Positioned(
-                      left: rightTop.dx,
-                      top: rightTop.dy,
-                      width: rightBox.width,
-                      height: rightBox.height,
-                      child: _movable(
-                        onDrag: (details) => _dragCluster(
-                          settings.rightCenter,
-                          details.delta,
-                          canvas,
-                          rightBox,
-                          settings.setRightCenter,
-                        ),
-                        child: Center(child: _actionPad()),
-                      ),
+                    _cluster(
+                      canvas: canvas,
+                      center: settings.actionCenter,
+                      box: actionBox,
+                      child: _abPad(),
+                      onMoved: settings.setActionCenter,
                     ),
+                    _cluster(
+                      canvas: canvas,
+                      center: settings.selectStartCenter,
+                      box: selectStartBox,
+                      child: _selectStartPad(),
+                      onMoved: settings.setSelectStartCenter,
+                    ),
+                    if (showTurbo)
+                      _cluster(
+                        canvas: canvas,
+                        center: settings.turboCenter,
+                        box: turboBox,
+                        child: _turboPad(),
+                        onMoved: settings.setTurboCenter,
+                      ),
                     if (_editingLayout)
                       Positioned(
                         top: 8,
@@ -475,7 +543,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
                                 vertical: 8,
                               ),
                               child: Text(
-                                'Drag the pads to reposition',
+                                'Drag each group to reposition',
                                 style: TextStyle(color: Colors.white),
                               ),
                             ),
@@ -494,6 +562,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
 
   @override
   void dispose() {
+    _autoHideTimer?.cancel();
     ControlSettings.instance.removeListener(_onSettingsChanged);
     _ticker.dispose();
     _audio.stop();
@@ -517,7 +586,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: _editingLayout ? null : _toggleOverlays,
+                onTap: _editingLayout ? null : _handleSurfaceTap,
                 child: Container(
                   color: Colors.black,
                   child: _error != null
@@ -599,16 +668,13 @@ class _EmulatorScreenState extends State<EmulatorScreen>
                           IconButton(
                             onPressed: _nes == null
                                 ? null
-                                : () => _nes!.reset(),
+                                : () {
+                                    _noteInteraction();
+                                    _nes!.reset();
+                                  },
                             icon: const Icon(Icons.refresh),
                             color: Colors.white,
                             tooltip: 'Reset',
-                          ),
-                          IconButton(
-                            onPressed: _toggleOverlays,
-                            icon: const Icon(Icons.fullscreen_exit),
-                            color: Colors.white,
-                            tooltip: 'Hide controls',
                           ),
                         ],
                       ),
@@ -854,6 +920,10 @@ class _PadButton extends StatelessWidget {
     this.width = 44,
     this.height = 44,
     this.active = false,
+    this.idleColor,
+    this.activeColor,
+    this.foregroundColor,
+    this.activeForegroundColor,
     this.onChanged,
   });
 
@@ -862,13 +932,21 @@ class _PadButton extends StatelessWidget {
   final double width;
   final double height;
   final bool active;
+  final Color? idleColor;
+  final Color? activeColor;
+  final Color? foregroundColor;
+  final Color? activeForegroundColor;
   final void Function(bool pressed)? onChanged;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = active ? scheme.primary : scheme.surfaceContainerHighest;
-    final foreground = active ? scheme.onPrimary : scheme.onSurface;
+    final color = active
+        ? (activeColor ?? scheme.primary)
+        : (idleColor ?? scheme.surfaceContainerHighest);
+    final foreground = active
+        ? (activeForegroundColor ?? scheme.onPrimary)
+        : (foregroundColor ?? scheme.onSurface);
     final content = Container(
       width: width,
       height: height,
