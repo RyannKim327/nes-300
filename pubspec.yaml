@@ -37,6 +37,7 @@ dependencies:
   flutter_soloud: ^5.2.3
   bluetooth_low_energy: ^6.2.1
   shared_preferences: ^2.5.6
+  fluttertoast: ^10.0.3
 
 dev_dependencies:
   flutter_test:
