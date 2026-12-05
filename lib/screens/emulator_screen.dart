@@ -481,7 +481,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
     const navBox = Size(152, 152);
     const actionBox = Size(118, 60);
     const selectStartBox = Size(174, 48);
-    const turboBox = Size(174, 48);
+    const turboBox = Size(118, 60);
     final showTurbo = settings.showTurbo;
     return Positioned.fill(
       child: IgnorePointer(
@@ -631,19 +631,22 @@ class _EmulatorScreenState extends State<EmulatorScreen>
                       child: Row(
                         children: [
                           IconButton(
+                            onLongPress: () {
+                              Navigator.of(context).maybePop();
+                            },
                             onPressed: () {
-                              if (close) {
-                                Navigator.of(context).maybePop();
-                              } else {
-                                close = true;
-                                // const SnackBar(
-                                //   content: Text("Press again to exit"),
-                                //   duration: Duration(seconds: 1),
-                                // );
-                                // Future.delayed(const Duration(seconds: 2), () {
-                                //   close = false;
-                                // });
-                              }
+                              // if (close) {
+                              //   Navigator.of(context).maybePop();
+                              // } else {
+                              //   close = true;
+                              // const SnackBar(
+                              //   content: Text("Press again to exit"),
+                              //   duration: Duration(seconds: 1),
+                              // );
+                              // Future.delayed(const Duration(seconds: 2), () {
+                              //   close = false;
+                              // });
+                              // }
                             },
                             icon: const Icon(Icons.arrow_back),
                             color: Colors.white,

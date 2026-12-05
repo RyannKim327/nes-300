@@ -27,7 +27,7 @@ class ControlSettings extends ChangeNotifier {
   static const Offset _defaultNav = Offset(0.16, 0.82);
   static const Offset _defaultAction = Offset(0.82, 0.78);
   static const Offset _defaultSelectStart = Offset(0.5, 0.9);
-  static const Offset _defaultTurbo = Offset(0.82, 0.62);
+  static const Offset _defaultTurbo = Offset(0.82, 0.78);
 
   SharedPreferences? _prefs;
   bool _showTurbo = false;
