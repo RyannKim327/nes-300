@@ -1,4 +1,4 @@
-# NES300
+# NES300 (v0.1.0)
 
 NES300 is a Flutter app that bundles a retro NES game library and a custom NES emulator written in Dart. It presents a collection of 150 NES titles organized across 15 pages, with on-screen touch controls, keyboard support, and configurable control layout.
 
@@ -74,6 +74,17 @@ flutter build web        # Web
 - **Reset**: Use the refresh icon to reset the current game.
 - **Exit**: Press back once for a prompt, press back again to exit (or long-press the back icon).
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for release notes.
+
+### v0.1.0 (2026-12-06)
+- Initial NES300 Flutter app release.
+- Game library browser with 15 pages / 150 bundled game entries.
+- Built-in Dart NES emulator (CPU, PPU, APU, bus, cartridge, mappers).
+- On-screen controls, turbo buttons, control visibility/layout settings.
+- Keyboard support and in-game audio via `flutter_soloud`.
+
 ## Credits
 
 - **Giang Phạm** — resources (games) source / provider of the bundled game resources used in this project.
@@ -81,9 +92,9 @@ flutter build web        # Web
 
 ## Licenses and copyright notices
 
-### App code
+### Project license
 
-No standalone license file is currently included in this repository. Unless a license is added by the repository owner, all rights to the application source code remain with the respective author(s).
+This project's source code is licensed under the **MIT License**. See [LICENSE](LICENSE).
 
 ### Game licenses / copyrights (original distributors and rights holders)
 
