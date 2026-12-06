@@ -21,7 +21,11 @@ class PageScreen extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           if (cover != null)
-            Image.asset(cover, fit: BoxFit.cover, alignment: Alignment.center),
+            Image.asset(
+              cover,
+              fit: BoxFit.contain,
+              alignment: Alignment.center,
+            ),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -33,7 +37,7 @@ class PageScreen extends StatelessWidget {
                       FilledButton.icon(
                         onPressed: () => Navigator.of(context).maybePop(),
                         icon: const Icon(Icons.arrow_back),
-                        label: const Text('Previous'),
+                        label: const Text('Home'),
                         style: FilledButton.styleFrom(
                           backgroundColor: Colors.black54,
                           foregroundColor: Colors.white,

@@ -104,7 +104,7 @@ class _PageCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: Image.asset(cover, fit: BoxFit.cover, cacheWidth: 720),
+              child: Image.asset(cover, fit: BoxFit.contain, cacheWidth: 720),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),

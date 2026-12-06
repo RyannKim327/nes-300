@@ -30,6 +30,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
   static const int _height = 224;
   static const int _cropTop = 8;
   static const Duration _autoHideDelay = Duration(seconds: 4);
+  static const Duration _exitConfirmDelay = Duration(seconds: 2);
 
   late final Ticker _ticker;
   final Uint8List _pixels = Uint8List(_width * _height * 4);
@@ -50,6 +51,8 @@ class _EmulatorScreenState extends State<EmulatorScreen>
   bool _editingLayout = false;
   Timer? _autoHideTimer;
   ControlsVisibility _lastVisibility = ControlsVisibility.show;
+  DateTime? _lastBackPress;
+  bool _allowPop = false;
 
   bool get _mobile =>
       !kIsWeb &&
@@ -255,9 +258,46 @@ class _EmulatorScreenState extends State<EmulatorScreen>
     return null;
   }
 
+  void _exitNow() {
+    if (!mounted) return;
+    if (_allowPop) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() => _allowPop = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop();
+    });
+  }
+
+  void _handleBackPress() {
+    if (_editingLayout) {
+      _finishEditing();
+      return;
+    }
+    final now = DateTime.now();
+    final last = _lastBackPress;
+    if (last != null && now.difference(last) < _exitConfirmDelay) {
+      _lastBackPress = null;
+      _exitNow();
+      return;
+    }
+    _lastBackPress = now;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Press back again to exit'),
+          duration: _exitConfirmDelay,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (event.logicalKey == LogicalKeyboardKey.escape) {
-      if (event is! KeyUpEvent) Navigator.of(context).maybePop();
+      if (event is! KeyUpEvent) _handleBackPress();
       return KeyEventResult.handled;
     }
     final pressed = event is! KeyUpEvent;
@@ -571,14 +611,19 @@ class _EmulatorScreenState extends State<EmulatorScreen>
 
   @override
   Widget build(BuildContext context) {
-    var close = false;
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Focus(
-        autofocus: true,
-        onKeyEvent: _handleKey,
-        child: Stack(
-          fit: StackFit.expand,
+      body: PopScope(
+        canPop: _allowPop,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop) return;
+          _handleBackPress();
+        },
+        child: Focus(
+          autofocus: true,
+          onKeyEvent: _handleKey,
+          child: Stack(
+            fit: StackFit.expand,
           children: [
             Positioned.fill(
               child: GestureDetector(
@@ -631,23 +676,8 @@ class _EmulatorScreenState extends State<EmulatorScreen>
                       child: Row(
                         children: [
                           IconButton(
-                            onLongPress: () {
-                              Navigator.of(context).maybePop();
-                            },
-                            onPressed: () {
-                              // if (close) {
-                              //   Navigator.of(context).maybePop();
-                              // } else {
-                              //   close = true;
-                              // const SnackBar(
-                              //   content: Text("Press again to exit"),
-                              //   duration: Duration(seconds: 1),
-                              // );
-                              // Future.delayed(const Duration(seconds: 2), () {
-                              //   close = false;
-                              // });
-                              // }
-                            },
+                            onLongPress: _exitNow,
+                            onPressed: _handleBackPress,
                             icon: const Icon(Icons.arrow_back),
                             color: Colors.white,
                             tooltip: 'Back',
@@ -698,6 +728,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
             ),
             _buildControls(),
           ],
+        ),
         ),
       ),
     );

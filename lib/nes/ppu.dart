@@ -467,7 +467,7 @@ class Ppu {
 
   void _writePixel(int x, int y, int colorIndex) {
     final color = _backgroundColor(colorIndex);
-    final emphasis = 0; // ((mask >> 5) & 0x07) << 6;
+    final emphasis = ((mask >> 5) & 0x07) << 6;
     final source = (emphasis | color) * 4;
     final target = (y * 256 + x) * 4;
     framebuffer[target] = _paletteRgba[source];
@@ -478,7 +478,7 @@ class Ppu {
 
   void _fillLine(int y, int colorIndex) {
     final color = _backgroundColor(colorIndex);
-    final emphasis = 0; // ((mask >> 5) & 0x07) << 6;
+    final emphasis = ((mask >> 5) & 0x07) << 6;
     final source = (emphasis | color) * 4;
     final r = _paletteRgba[source];
     final g = _paletteRgba[source + 1];
@@ -495,61 +495,66 @@ class Ppu {
   void _renderScanline(int y) {
     _sprite0HitX = -1;
     final backdrop = palette[0] & 0x3F;
-    if ((mask & 0x18) == 0) {
-      _fillLine(y, backdrop);
-      _bgPixels.fillRange(0, 256, 0);
-      return;
-    }
-
     final showBg = (mask & 0x08) != 0;
     final showSprites = (mask & 0x10) != 0;
     final leftBg = (mask & 0x02) != 0;
     final leftSprites = (mask & 0x04) != 0;
 
-    final fineY = (v >> 12) & 0x07;
-    final table = (v >> 10) & 0x03;
-    final coarseX0 = v & 0x1F;
-    final coarseY = (v >> 5) & 0x1F;
-    final bgTable = (ctrl & 0x10) != 0 ? 0x1000 : 0x0000;
-
-    for (var i = 0; i < 33; i++) {
-      var cx = coarseX0 + i;
-      var nt = table;
-      while (cx >= 32) {
-        cx -= 32;
-        nt ^= 1;
-      }
-      final tileAddr = 0x2000 + (nt * 0x400) + (coarseY * 32) + cx;
-      final tile = readVram(tileAddr);
-      final attrAddr =
-          0x2000 + (nt * 0x400) + 0x3C0 + ((coarseY >> 2) * 8) + (cx >> 2);
-      final attr = readVram(attrAddr);
-      final shift = ((coarseY & 2) << 1) | (cx & 2);
-      _attrPalette[i] = (attr >> shift) & 0x03;
-      final patternAddr = bgTable + (tile * 16) + fineY;
-      _low[i] = readVram(patternAddr);
-      _high[i] = readVram(patternAddr + 8);
+    if (!showBg && !showSprites) {
+      _fillLine(y, backdrop);
+      _bgPixels.fillRange(0, 256, 0);
+      return;
     }
 
-    for (var x = 0; x < 256; x++) {
-      if (!showBg || (x < 8 && !leftBg)) {
-        _bgPixels[x] = 0;
-        _writePixel(x, y, backdrop);
-        continue;
+    if (showBg) {
+      final fineY = (v >> 12) & 0x07;
+      final table = (v >> 10) & 0x03;
+      final coarseX0 = v & 0x1F;
+      final coarseY = (v >> 5) & 0x1F;
+      final bgTable = (ctrl & 0x10) != 0 ? 0x1000 : 0x0000;
+
+      for (var i = 0; i < 33; i++) {
+        var cx = coarseX0 + i;
+        var nt = table;
+        while (cx >= 32) {
+          cx -= 32;
+          nt ^= 1;
+        }
+        final tileAddr = 0x2000 + (nt * 0x400) + (coarseY * 32) + cx;
+        final tile = readVram(tileAddr);
+        final attrAddr =
+            0x2000 + (nt * 0x400) + 0x3C0 + ((coarseY >> 2) * 8) + (cx >> 2);
+        final attr = readVram(attrAddr);
+        final shift = ((coarseY & 2) << 1) | (cx & 2);
+        _attrPalette[i] = (attr >> shift) & 0x03;
+        final patternAddr = bgTable + (tile * 16) + fineY;
+        _low[i] = readVram(patternAddr);
+        _high[i] = readVram(patternAddr + 8);
       }
-      final sx = x + fineX;
-      final tileIndex = sx >> 3;
-      final bit = 7 - (sx & 7);
-      final pixel =
-          ((_low[tileIndex] >> bit) & 1) |
-          (((_high[tileIndex] >> bit) & 1) << 1);
-      _bgPixels[x] = pixel;
-      if (pixel == 0) {
-        _writePixel(x, y, backdrop);
-      } else {
-        final colorIndex = palette[_attrPalette[tileIndex] * 4 + pixel];
-        _writePixel(x, y, colorIndex);
+
+      for (var x = 0; x < 256; x++) {
+        if (x < 8 && !leftBg) {
+          _bgPixels[x] = 0;
+          _writePixel(x, y, backdrop);
+          continue;
+        }
+        final sx = x + fineX;
+        final tileIndex = sx >> 3;
+        final bit = 7 - (sx & 7);
+        final pixel =
+            ((_low[tileIndex] >> bit) & 1) |
+            (((_high[tileIndex] >> bit) & 1) << 1);
+        _bgPixels[x] = pixel;
+        if (pixel == 0) {
+          _writePixel(x, y, backdrop);
+        } else {
+          final colorIndex = palette[_attrPalette[tileIndex] * 4 + pixel];
+          _writePixel(x, y, colorIndex);
+        }
       }
+    } else {
+      _bgPixels.fillRange(0, 256, 0);
+      _fillLine(y, backdrop);
     }
 
     if (!showSprites) return;
