@@ -23,11 +23,19 @@ class ControlSettings extends ChangeNotifier {
   static const String _kSelectStartY = 'controls.selectStartY';
   static const String _kTurboX = 'controls.turboX';
   static const String _kTurboY = 'controls.turboY';
+  static const String _kNavScale = 'controls.navScale';
+  static const String _kActionScale = 'controls.actionScale';
+  static const String _kSelectStartScale = 'controls.selectStartScale';
+  static const String _kTurboScale = 'controls.turboScale';
 
   static const Offset _defaultNav = Offset(0.16, 0.82);
   static const Offset _defaultAction = Offset(0.82, 0.78);
   static const Offset _defaultSelectStart = Offset(0.5, 0.9);
   static const Offset _defaultTurbo = Offset(0.82, 0.78);
+
+  static const double minControlScale = 0.6;
+  static const double maxControlScale = 2.0;
+  static const double defaultControlScale = 1.0;
 
   SharedPreferences? _prefs;
   bool _showTurbo = false;
@@ -37,6 +45,10 @@ class ControlSettings extends ChangeNotifier {
   Offset _actionCenter = _defaultAction;
   Offset _selectStartCenter = _defaultSelectStart;
   Offset _turboCenter = _defaultTurbo;
+  double _navScale = defaultControlScale;
+  double _actionScale = defaultControlScale;
+  double _selectStartScale = defaultControlScale;
+  double _turboScale = defaultControlScale;
 
   bool get showTurbo => _showTurbo;
   DpadStyle get dpadStyle => _dpadStyle;
@@ -45,6 +57,16 @@ class ControlSettings extends ChangeNotifier {
   Offset get actionCenter => _actionCenter;
   Offset get selectStartCenter => _selectStartCenter;
   Offset get turboCenter => _turboCenter;
+  double get navScale => _navScale;
+  double get actionScale => _actionScale;
+  double get selectStartScale => _selectStartScale;
+  double get turboScale => _turboScale;
+
+  static double clampScale(double value) =>
+      value.clamp(minControlScale, maxControlScale).toDouble();
+
+  static double _readScale(SharedPreferences prefs, String key) =>
+      clampScale(prefs.getDouble(key) ?? defaultControlScale);
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -77,6 +99,10 @@ class ControlSettings extends ChangeNotifier {
       prefs.getDouble(_kTurboX) ?? _defaultTurbo.dx,
       prefs.getDouble(_kTurboY) ?? _defaultTurbo.dy,
     );
+    _navScale = _readScale(prefs, _kNavScale);
+    _actionScale = _readScale(prefs, _kActionScale);
+    _selectStartScale = _readScale(prefs, _kSelectStartScale);
+    _turboScale = _readScale(prefs, _kTurboScale);
     notifyListeners();
   }
 
@@ -128,6 +154,34 @@ class ControlSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setNavScale(double value) {
+    final next = clampScale(value);
+    if (_navScale == next) return;
+    _navScale = next;
+    notifyListeners();
+  }
+
+  void setActionScale(double value) {
+    final next = clampScale(value);
+    if (_actionScale == next) return;
+    _actionScale = next;
+    notifyListeners();
+  }
+
+  void setSelectStartScale(double value) {
+    final next = clampScale(value);
+    if (_selectStartScale == next) return;
+    _selectStartScale = next;
+    notifyListeners();
+  }
+
+  void setTurboScale(double value) {
+    final next = clampScale(value);
+    if (_turboScale == next) return;
+    _turboScale = next;
+    notifyListeners();
+  }
+
   Future<void> savePositions() async {
     final prefs = _prefs;
     if (prefs == null) return;
@@ -139,6 +193,10 @@ class ControlSettings extends ChangeNotifier {
     await prefs.setDouble(_kSelectStartY, _selectStartCenter.dy);
     await prefs.setDouble(_kTurboX, _turboCenter.dx);
     await prefs.setDouble(_kTurboY, _turboCenter.dy);
+    await prefs.setDouble(_kNavScale, _navScale);
+    await prefs.setDouble(_kActionScale, _actionScale);
+    await prefs.setDouble(_kSelectStartScale, _selectStartScale);
+    await prefs.setDouble(_kTurboScale, _turboScale);
   }
 
   Future<void> resetPositions() async {
@@ -146,6 +204,10 @@ class ControlSettings extends ChangeNotifier {
     _actionCenter = _defaultAction;
     _selectStartCenter = _defaultSelectStart;
     _turboCenter = _defaultTurbo;
+    _navScale = defaultControlScale;
+    _actionScale = defaultControlScale;
+    _selectStartScale = defaultControlScale;
+    _turboScale = defaultControlScale;
     notifyListeners();
     await savePositions();
   }

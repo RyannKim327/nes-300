@@ -1084,3 +1084,21 @@ const Map<int, String> pageCovers = {
   14: 'assets/Page 14/Page 14.png',
   15: 'assets/Page 15/Page 15.png',
 };
+
+/// Background artwork shown behind the game selection menu.
+///
+/// The five new covers are used from page 6 onward, cycling through
+/// `page1.png` … `page5.png`. Pages before that keep their original
+/// cartridge-scan artwork.
+const List<String> selectionCovers = [
+  'assets/covers/page1.png',
+  'assets/covers/page2.png',
+  'assets/covers/page3.png',
+  'assets/covers/page4.png',
+  'assets/covers/page5.png',
+];
+
+String selectionBackgroundFor(int page) {
+  // if (page < 6) return pageCovers[page] ?? selectionCovers.first;
+  return selectionCovers[(page - 6) % selectionCovers.length];
+}

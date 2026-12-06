@@ -73,10 +73,40 @@ class ControlSettingsScreen extends StatelessWidget {
                 ),
               ),
               const Divider(),
-              const _SectionHeader('Layout'),
+              const _SectionHeader('Control size and layout'),
+              _ScaleTile(
+                icon: Icons.gamepad,
+                title: 'Direction pad',
+                value: settings.navScale,
+                onChanged: settings.setNavScale,
+                onChangeEnd: () => settings.savePositions(),
+              ),
+              _ScaleTile(
+                icon: Icons.sports_esports,
+                title: 'A / B buttons',
+                value: settings.actionScale,
+                onChanged: settings.setActionScale,
+                onChangeEnd: () => settings.savePositions(),
+              ),
+              _ScaleTile(
+                icon: Icons.radio_button_checked,
+                title: 'Select / Start',
+                value: settings.selectStartScale,
+                onChanged: settings.setSelectStartScale,
+                onChangeEnd: () => settings.savePositions(),
+              ),
+              _ScaleTile(
+                icon: Icons.bolt,
+                title: 'Turbo keys',
+                value: settings.turboScale,
+                onChanged: settings.setTurboScale,
+                onChangeEnd: () => settings.savePositions(),
+              ),
+              const Divider(),
               ListTile(
                 leading: const Icon(Icons.center_focus_strong),
-                title: const Text('Reset control positions'),
+                title: const Text('Reset layout'),
+                subtitle: const Text('Restore default positions and sizes'),
                 onTap: () => settings.resetPositions(),
               ),
               if (allowLayoutEdit)
@@ -84,7 +114,7 @@ class ControlSettingsScreen extends StatelessWidget {
                   leading: const Icon(Icons.open_with),
                   title: const Text('Move controls'),
                   subtitle: const Text(
-                    'Drag each control group in the game screen',
+                    'Drag to move and pinch to resize in the preview',
                   ),
                   onTap: () => Navigator.of(context).pop(true),
                 ),
@@ -92,6 +122,44 @@ class ControlSettingsScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _ScaleTile extends StatelessWidget {
+  const _ScaleTile({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    required this.onChangeEnd,
+  });
+
+  final IconData icon;
+  final String title;
+  final double value;
+  final ValueChanged<double> onChanged;
+  final VoidCallback onChangeEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(icon),
+      title: Row(
+        children: [
+          Expanded(child: Text(title)),
+          Text('${(value * 100).round()}%'),
+        ],
+      ),
+      subtitle: Slider(
+        value: value,
+        min: ControlSettings.minControlScale,
+        max: ControlSettings.maxControlScale,
+        divisions: 28,
+        label: '${(value * 100).round()}%',
+        onChanged: onChanged,
+        onChangeEnd: (_) => onChangeEnd(),
+      ),
     );
   }
 }

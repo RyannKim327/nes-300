@@ -1,169 +1,522 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../data/control_settings.dart';
 import '../data/games.dart';
+import '../nes/controller.dart';
+import '../widgets/on_screen_controls.dart';
 import 'emulator_screen.dart';
 
-class PageScreen extends StatelessWidget {
+class PageScreen extends StatefulWidget {
   const PageScreen({super.key, required this.page});
 
   final int page;
 
   @override
+  State<PageScreen> createState() => _PageScreenState();
+}
+
+class _PageScreenState extends State<PageScreen> {
+  static const Duration _autoHideDelay = Duration(seconds: 4);
+
+  late int _page = widget.page;
+  int _selected = 0;
+  final FocusNode _focusNode = FocusNode();
+  bool _overlaysVisible = true;
+  Timer? _autoHideTimer;
+  ControlsVisibility _lastVisibility = ControlsVisibility.show;
+
+  static final int _firstPage = pageCovers.keys.reduce((a, b) => a < b ? a : b);
+  static final int _lastPage = pageCovers.keys.reduce((a, b) => a > b ? a : b);
+
+  List<Game> get _pageGames =>
+      games.where((game) => game.page == _page).toList()
+        ..sort((a, b) => a.number.compareTo(b.number));
+
+  @override
+  void initState() {
+    super.initState();
+    final settings = ControlSettings.instance;
+    _lastVisibility = settings.visibility;
+    _overlaysVisible = settings.visibility != ControlsVisibility.hidden;
+    settings.addListener(_onSettingsChanged);
+    _scheduleAutoHide();
+  }
+
+  @override
+  void dispose() {
+    _autoHideTimer?.cancel();
+    ControlSettings.instance.removeListener(_onSettingsChanged);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _onSettingsChanged() {
+    if (!mounted) return;
+    final visibility = ControlSettings.instance.visibility;
+    if (visibility != _lastVisibility) {
+      _lastVisibility = visibility;
+      _autoHideTimer?.cancel();
+      setState(() {
+        _overlaysVisible = visibility != ControlsVisibility.hidden;
+      });
+      _scheduleAutoHide();
+    } else {
+      setState(() {});
+    }
+  }
+
+  void _noteInteraction() {
+    if (!mounted) return;
+    if (ControlSettings.instance.visibility != ControlsVisibility.autoHide) {
+      return;
+    }
+    if (!_overlaysVisible) return;
+    _scheduleAutoHide();
+  }
+
+  void _scheduleAutoHide() {
+    _autoHideTimer?.cancel();
+    if (!mounted || !_overlaysVisible) return;
+    if (ControlSettings.instance.visibility != ControlsVisibility.autoHide) {
+      return;
+    }
+    _autoHideTimer = Timer(_autoHideDelay, () {
+      if (!mounted) return;
+      if (ControlSettings.instance.visibility != ControlsVisibility.autoHide) {
+        return;
+      }
+      if (!_overlaysVisible) return;
+      setState(() => _overlaysVisible = false);
+    });
+  }
+
+  void _handleSurfaceTap() {
+    if (ControlSettings.instance.visibility == ControlsVisibility.show) {
+      return;
+    }
+    setState(() => _overlaysVisible = !_overlaysVisible);
+    _scheduleAutoHide();
+  }
+
+  void _goToPage(int delta) {
+    final next = _page + delta;
+    if (next < _firstPage || next > _lastPage) return;
+    setState(() {
+      _page = next;
+      _selected = 0;
+    });
+  }
+
+  void _moveSelection(int delta) {
+    final count = _pageGames.length;
+    if (count == 0) return;
+    final next = (_selected + delta).clamp(0, count - 1);
+    if (next == _selected) return;
+    setState(() => _selected = next);
+  }
+
+  void _openSelected() {
+    final pageGames = _pageGames;
+    if (pageGames.isEmpty) return;
+    _openGame(pageGames[_selected.clamp(0, pageGames.length - 1)]);
+  }
+
+  void _openGame(Game game) {
+    _autoHideTimer?.cancel();
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            builder: (context) => EmulatorScreen(game: game),
+          ),
+        )
+        .then((_) {
+          if (!mounted) return;
+          _focusNode.requestFocus();
+          _scheduleAutoHide();
+        });
+  }
+
+  void _onButton(int button, bool pressed) {
+    _noteInteraction();
+    if (!pressed) return;
+    switch (button) {
+      case Controller.buttonUp:
+        _moveSelection(-1);
+      case Controller.buttonDown:
+        _moveSelection(1);
+      case Controller.buttonLeft:
+        _goToPage(-1);
+      case Controller.buttonRight:
+        _goToPage(1);
+      case Controller.buttonA:
+      case Controller.buttonStart:
+        _openSelected();
+      case Controller.buttonB:
+      case Controller.buttonSelect:
+        Navigator.of(context).maybePop();
+    }
+  }
+
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    _noteInteraction();
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.keyW) {
+      _moveSelection(-1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown || key == LogicalKeyboardKey.keyS) {
+      _moveSelection(1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.keyA) {
+      _goToPage(-1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.keyD) {
+      _goToPage(1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.space ||
+        key == LogicalKeyboardKey.keyK) {
+      _openSelected();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape ||
+        key == LogicalKeyboardKey.keyJ ||
+        key == LogicalKeyboardKey.shiftLeft ||
+        key == LogicalKeyboardKey.shiftRight) {
+      Navigator.of(context).maybePop();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final pageGames = games.where((game) => game.page == page).toList()
-      ..sort((a, b) => a.number.compareTo(b.number));
-    final cover = pageCovers[page];
-    final label = 'Page ${page.toString().padLeft(2, '0')}';
+    final pageGames = _pageGames;
+    final background = selectionBackgroundFor(_page);
 
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (cover != null)
-            Image.asset(
-              cover,
-              fit: BoxFit.contain,
-              alignment: Alignment.center,
+      body: Focus(
+        focusNode: _focusNode,
+        autofocus: true,
+        onKeyEvent: _handleKey,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              child: Image.asset(
+                background,
+                key: ValueKey(background),
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                errorBuilder: (context, error, stackTrace) =>
+                    const SizedBox.shrink(),
+              ),
             ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+            SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final canvas = constraints.biggest;
+                  return Stack(
+                    fit: StackFit.expand,
                     children: [
-                      FilledButton.icon(
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.arrow_back),
-                        label: const Text('Home'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.black54,
-                          foregroundColor: Colors.white,
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _handleSurfaceTap,
                         ),
                       ),
-                      const Spacer(),
-                      Text(
-                        '$label · ${pageGames.length} games',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              color: Colors.white,
-                              shadows: const [
-                                Shadow(color: Colors.black, blurRadius: 8),
-                              ],
-                            ),
-                      ),
+                      _buildMenu(canvas, pageGames),
+                      _buildHomeButton(),
+                      _buildControlsLayer(canvas),
                     ],
-                  ),
-                  Expanded(
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Reproduces the original VCD-300 menu: bright cover art with black
+  /// text, a numbered `1.Title` list in a single column near the left,
+  /// `GAME MENU` above it and `PAGE n` below it.
+  Widget _buildMenu(Size canvas, List<Game> pageGames) {
+    final left = (canvas.width * 0.25)
+        .clamp(48.0, canvas.width * 0.34)
+        .toDouble();
+    final listFont = (canvas.height * 0.044).clamp(12.0, 34.0).toDouble();
+    final rowStep = listFont * 1.14;
+    final listTop = (canvas.height * 0.25)
+        .clamp(40.0, canvas.height * 0.30)
+        .toDouble();
+    final titleFont = math.min(
+      (canvas.height * 0.064).clamp(18.0, 48.0).toDouble(),
+      math.max(16.0, canvas.width * 0.065),
+    );
+    final pageFont = math.min(
+      (canvas.height * 0.052).clamp(14.0, 38.0).toDouble(),
+      math.max(13.0, canvas.width * 0.08),
+    );
+    final markerWidth = listFont * 0.9;
+    final markerGap = listFont * 0.18;
+    final rowPad = (listFont * 0.12).clamp(2.0, 5.0).toDouble();
+    final markerLeft = left - rowPad - markerWidth - markerGap;
+    final listWidth = (canvas.width - left - 12)
+        .clamp(120.0, canvas.width * 0.55)
+        .toDouble();
+    final titleTop = (listTop - titleFont * 1.5).clamp(6.0, listTop).toDouble();
+    final pageTop = listTop + rowStep * pageGames.length + rowStep * 1.5;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned(
+          left: left,
+          top: titleTop,
+          child: Text(
+            'GAME MENU',
+            style: _menuStyle(
+              titleFont,
+              weight: FontWeight.w800,
+              letterSpacing: titleFont * 0.1,
+            ),
+          ),
+        ),
+        Positioned(
+          left: markerLeft,
+          top: listTop,
+          width: markerWidth + markerGap + listWidth + rowPad * 2,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < pageGames.length; i++)
+                SizedBox(
+                  height: rowStep,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _openGame(pageGames[i]),
                     child: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.only(top: 24),
-                        child: Column(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: rowPad),
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              'Choose a game',
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700,
-                                    shadows: const [
-                                      Shadow(
-                                        color: Colors.black,
-                                        blurRadius: 10,
-                                      ),
-                                    ],
-                                  ),
+                            SizedBox(
+                              width: markerWidth,
+                              child: Align(
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  i == _selected ? '> ' : '',
+                                  style: _menuStyle(listFont),
+                                ),
+                              ),
                             ),
-                            const SizedBox(height: 14),
-                            Wrap(
-                              alignment: WrapAlignment.center,
-                              spacing: 10,
-                              runSpacing: 10,
-                              children: [
-                                for (final game in pageGames)
-                                  _GameButton(
-                                    game: game,
-                                    onPressed: () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder: (context) =>
-                                              EmulatorScreen(game: game),
-                                        ),
-                                      );
-                                    },
+                            SizedBox(width: markerGap),
+                            Flexible(
+                              child: Text(
+                                (i < 9)
+                                    ? '  ${pageGames[i].number}. ${pageGames[i].title}'
+                                    : '${pageGames[i].number}. ${pageGames[i].title}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.black.withAlpha(
+                                    i != _selected ? 210 : 255,
                                   ),
-                              ],
+                                  fontSize: listFont,
+                                  height: 1,
+                                  fontWeight: FontWeight.w900,
+                                  fontFamily: "serif",
+                                  letterSpacing: 1,
+                                  shadows: [
+                                    Shadow(
+                                      color: Colors.white.withAlpha(150),
+                                      blurRadius: listFont * 0.14,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ],
                         ),
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GameButton extends StatelessWidget {
-  const _GameButton({required this.game, required this.onPressed});
-
-  final Game game;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: game.title,
-      child: SizedBox(
-        width: 150,
-        height: 58,
-        child: FilledButton(
-          onPressed: onPressed,
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            backgroundColor: Colors.black.withAlpha(168),
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: const BorderSide(color: Colors.white24),
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 30,
-                height: 30,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(32),
-                  borderRadius: BorderRadius.circular(8),
                 ),
-                child: Text(
-                  '${game.number}',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  game.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13),
-                ),
-              ),
             ],
           ),
         ),
+        Positioned(
+          left: left,
+          top: pageTop,
+          child: Text(
+            'PAGE $_page',
+            style: _menuStyle(pageFont, weight: FontWeight.w700),
+          ),
+        ),
+      ],
+    );
+  }
+
+  TextStyle _menuStyle(
+    double fontSize, {
+    FontWeight weight = FontWeight.w900,
+    bool muted = false,
+    double letterSpacing = 0,
+  }) {
+    return TextStyle(
+      color: Colors.black.withAlpha(muted ? 210 : 255),
+      fontSize: fontSize,
+      height: 1,
+      fontWeight: weight,
+      letterSpacing: letterSpacing,
+      shadows: [
+        Shadow(color: Colors.white.withAlpha(150), blurRadius: fontSize * 0.14),
+      ],
+    );
+  }
+
+  Widget _buildHomeButton() {
+    return Positioned(
+      top: 4,
+      right: 4,
+      child: Material(
+        color: Colors.white.withAlpha(180),
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => Navigator.of(context).maybePop(),
+          child: const Padding(
+            padding: EdgeInsets.all(9),
+            child: Icon(Icons.arrow_back, color: Colors.black, size: 22),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildControlsLayer(Size canvas) {
+    return Positioned.fill(
+      child: IgnorePointer(
+        ignoring: !_overlaysVisible,
+        child: AnimatedOpacity(
+          opacity: _overlaysVisible ? 1 : 0,
+          duration: const Duration(milliseconds: 180),
+          child: Stack(children: _buildControls(canvas)),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildControls(Size canvas) {
+    final settings = ControlSettings.instance;
+    final directionPad = settings.dpadStyle == DpadStyle.analog
+        ? AnalogStick(onChanged: _onButton)
+        : DPad(onChanged: _onButton);
+    return [
+      _place(
+        canvas: canvas,
+        center: settings.navCenter,
+        baseBox: const Size(152, 152),
+        scale: settings.navScale,
+        child: directionPad,
+      ),
+      _place(
+        canvas: canvas,
+        center: settings.actionCenter,
+        baseBox: const Size(118, 60),
+        scale: settings.actionScale,
+        child: _abPad(),
+      ),
+      _place(
+        canvas: canvas,
+        center: settings.selectStartCenter,
+        baseBox: const Size(174, 48),
+        scale: settings.selectStartScale,
+        child: _selectStartPad(),
+      ),
+    ];
+  }
+
+  Widget _abPad() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PadButton(
+          label: 'B',
+          onChanged: (pressed) => _onButton(Controller.buttonB, pressed),
+        ),
+        const SizedBox(width: 14),
+        PadButton(
+          label: 'A',
+          onChanged: (pressed) => _onButton(Controller.buttonA, pressed),
+        ),
+      ],
+    );
+  }
+
+  Widget _selectStartPad() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PadButton(
+          label: 'SELECT',
+          width: 74,
+          height: 32,
+          onChanged: (pressed) => _onButton(Controller.buttonSelect, pressed),
+        ),
+        const SizedBox(width: 14),
+        PadButton(
+          label: 'START',
+          width: 74,
+          height: 32,
+          onChanged: (pressed) => _onButton(Controller.buttonStart, pressed),
+        ),
+      ],
+    );
+  }
+
+  Widget _place({
+    required Size canvas,
+    required Offset center,
+    required Size baseBox,
+    required double scale,
+    required Widget child,
+  }) {
+    final box = Size(baseBox.width * scale, baseBox.height * scale);
+    final halfW = box.width / 2;
+    final halfH = box.height / 2;
+    final maxX = (canvas.width - halfW)
+        .clamp(halfW, double.infinity)
+        .toDouble();
+    final maxY = (canvas.height - halfH)
+        .clamp(halfH, double.infinity)
+        .toDouble();
+    final cx = (center.dx * canvas.width).clamp(halfW, maxX).toDouble();
+    final cy = (center.dy * canvas.height).clamp(halfH, maxY).toDouble();
+
+    return Positioned(
+      left: cx - halfW,
+      top: cy - halfH,
+      width: box.width,
+      height: box.height,
+      child: Center(
+        child: Transform.scale(scale: scale, child: child),
       ),
     );
   }

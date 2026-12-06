@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -12,6 +13,7 @@ import '../data/games.dart';
 import '../nes/cartridge.dart';
 import '../nes/controller.dart';
 import '../nes/nes.dart';
+import '../widgets/on_screen_controls.dart';
 import 'control_settings_screen.dart';
 
 class EmulatorScreen extends StatefulWidget {
@@ -49,6 +51,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
   bool _turboPhase = false;
   int _turboCounter = 0;
   bool _editingLayout = false;
+  double _gestureStartScale = 1;
   Timer? _autoHideTimer;
   ControlsVisibility _lastVisibility = ControlsVisibility.show;
   DateTime? _lastBackPress;
@@ -405,21 +408,21 @@ class _EmulatorScreenState extends State<EmulatorScreen>
 
   Widget _directionPad() {
     if (ControlSettings.instance.dpadStyle == DpadStyle.analog) {
-      return _AnalogStick(onChanged: _setButton);
+      return AnalogStick(onChanged: _setButton);
     }
-    return _DPad(onChanged: _setButton);
+    return DPad(onChanged: _setButton);
   }
 
   Widget _abPad() {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _PadButton(
+        PadButton(
           label: 'B',
           onChanged: (pressed) => _setButton(Controller.buttonB, pressed),
         ),
         const SizedBox(width: 14),
-        _PadButton(
+        PadButton(
           label: 'A',
           onChanged: (pressed) => _setButton(Controller.buttonA, pressed),
         ),
@@ -431,14 +434,14 @@ class _EmulatorScreenState extends State<EmulatorScreen>
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _PadButton(
+        PadButton(
           label: 'SELECT',
           width: 74,
           height: 32,
           onChanged: (pressed) => _setButton(Controller.buttonSelect, pressed),
         ),
         const SizedBox(width: 14),
-        _PadButton(
+        PadButton(
           label: 'START',
           width: 74,
           height: 32,
@@ -452,7 +455,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _PadButton(
+        PadButton(
           label: 'B',
           idleColor: const Color(0xFFB71C1C),
           activeColor: const Color(0xFFFF5252),
@@ -461,7 +464,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
           onChanged: _setPadTurboB,
         ),
         const SizedBox(width: 14),
-        _PadButton(
+        PadButton(
           label: 'A',
           idleColor: const Color(0xFFB71C1C),
           activeColor: const Color(0xFFFF5252),
@@ -473,46 +476,129 @@ class _EmulatorScreenState extends State<EmulatorScreen>
     );
   }
 
-  Widget _movable({
-    required void Function(DragUpdateDetails) onDrag,
-    required Widget child,
-  }) {
-    if (!_editingLayout) return child;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onPanUpdate: onDrag,
-      onPanEnd: (_) => ControlSettings.instance.savePositions(),
-      child: IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: Colors.black.withAlpha(40),
-            border: Border.all(color: Colors.white54, width: 2),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: child,
-        ),
-      ),
-    );
-  }
-
   Widget _cluster({
     required Size canvas,
     required Offset center,
     required Size box,
+    required double scale,
     required Widget child,
     required void Function(Offset) onMoved,
+    required void Function(double) onScaled,
   }) {
-    final topLeft = _topLeft(center, canvas, box);
+    final scaledBox = Size(box.width * scale, box.height * scale);
+    final topLeft = _topLeft(center, canvas, scaledBox);
+    final content = Center(
+      child: Transform.scale(scale: scale, child: child),
+    );
+
     return Positioned(
       left: topLeft.dx,
       top: topLeft.dy,
-      width: box.width,
-      height: box.height,
-      child: _movable(
-        onDrag: (details) =>
-            _dragCluster(center, details.delta, canvas, box, onMoved),
-        child: Center(child: child),
-      ),
+      width: scaledBox.width,
+      height: scaledBox.height,
+      child: _editingLayout
+          ? GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onScaleStart: (_) => _gestureStartScale = scale,
+              onScaleUpdate: (details) {
+                final maxScale = math.max(
+                  ControlSettings.minControlScale,
+                  math.min(
+                    ControlSettings.maxControlScale,
+                    math.min(
+                      canvas.width / box.width,
+                      canvas.height / box.height,
+                    ),
+                  ),
+                );
+                final nextScale = (_gestureStartScale * details.scale)
+                    .clamp(ControlSettings.minControlScale, maxScale)
+                    .toDouble();
+                if ((nextScale - scale).abs() > 0.001) onScaled(nextScale);
+                _dragCluster(
+                  center,
+                  details.focalPointDelta,
+                  canvas,
+                  scaledBox,
+                  onMoved,
+                );
+              },
+              onScaleEnd: (_) => ControlSettings.instance.savePositions(),
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.black.withAlpha(40),
+                    border: Border.all(color: Colors.white54, width: 2),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: content,
+                ),
+              ),
+            )
+          : content,
+    );
+  }
+
+  Rect _videoRect(Size canvas) {
+    final aspect = _width / _height;
+    var width = canvas.width;
+    var height = width / aspect;
+    if (height > canvas.height) {
+      height = canvas.height;
+      width = height * aspect;
+    }
+    return Rect.fromCenter(
+      center: canvas.center(Offset.zero),
+      width: width,
+      height: height,
+    );
+  }
+
+  Widget _layoutTemplate() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final video = _videoRect(constraints.biggest);
+        return Stack(
+          children: [
+            Positioned.fromRect(
+              rect: video,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF101010),
+                  border: Border.all(color: Colors.white24, width: 2),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Center(
+                  child: Image.asset(
+                    'assets/branding/logo.png',
+                    width: video.width,
+                    height: video.height,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) => const Icon(
+                      Icons.videogame_asset,
+                      size: 96,
+                      color: Colors.white24,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: video.left + 10,
+              top: video.top + 8,
+              child: Text(
+                'VIDEO AREA',
+                style: TextStyle(
+                  color: Colors.white.withAlpha(120),
+                  fontSize: 11,
+                  letterSpacing: 1.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -539,30 +625,38 @@ class _EmulatorScreenState extends State<EmulatorScreen>
                       canvas: canvas,
                       center: settings.navCenter,
                       box: navBox,
+                      scale: settings.navScale,
                       child: _directionPad(),
                       onMoved: settings.setNavCenter,
+                      onScaled: settings.setNavScale,
                     ),
                     _cluster(
                       canvas: canvas,
                       center: settings.actionCenter,
                       box: actionBox,
+                      scale: settings.actionScale,
                       child: _abPad(),
                       onMoved: settings.setActionCenter,
+                      onScaled: settings.setActionScale,
                     ),
                     _cluster(
                       canvas: canvas,
                       center: settings.selectStartCenter,
                       box: selectStartBox,
+                      scale: settings.selectStartScale,
                       child: _selectStartPad(),
                       onMoved: settings.setSelectStartCenter,
+                      onScaled: settings.setSelectStartScale,
                     ),
                     if (showTurbo)
                       _cluster(
                         canvas: canvas,
                         center: settings.turboCenter,
                         box: turboBox,
+                        scale: settings.turboScale,
                         child: _turboPad(),
                         onMoved: settings.setTurboCenter,
+                        onScaled: settings.setTurboScale,
                       ),
                     if (_editingLayout)
                       Positioned(
@@ -579,7 +673,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
                                 vertical: 8,
                               ),
                               child: Text(
-                                'Drag each group to reposition',
+                                'Drag to move · pinch to resize',
                                 style: TextStyle(color: Colors.white),
                               ),
                             ),
@@ -624,400 +718,117 @@ class _EmulatorScreenState extends State<EmulatorScreen>
           onKeyEvent: _handleKey,
           child: Stack(
             fit: StackFit.expand,
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _editingLayout ? null : _handleSurfaceTap,
-                child: Container(
-                  color: Colors.black,
-                  child: _error != null
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              _error!,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.redAccent),
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _editingLayout ? null : _handleSurfaceTap,
+                  child: Container(
+                    color: Colors.black,
+                    child: _editingLayout
+                        ? _layoutTemplate()
+                        : _error != null
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                _error!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.redAccent),
+                              ),
                             ),
+                          )
+                        : RepaintBoundary(
+                            child: _screen == null
+                                ? const Center(
+                                    child: CircularProgressIndicator(),
+                                  )
+                                : RawImage(
+                                    image: _screen,
+                                    fit: BoxFit.contain,
+                                    filterQuality: FilterQuality.none,
+                                  ),
                           ),
-                        )
-                      : RepaintBoundary(
-                          child: _screen == null
-                              ? const Center(child: CircularProgressIndicator())
-                              : RawImage(
-                                  image: _screen,
-                                  fit: BoxFit.contain,
-                                  filterQuality: FilterQuality.none,
-                                ),
-                        ),
+                  ),
                 ),
               ),
-            ),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: IgnorePointer(
-                ignoring: !_overlaysVisible,
-                child: AnimatedOpacity(
-                  opacity: _overlaysVisible ? 1 : 0,
-                  duration: const Duration(milliseconds: 180),
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Colors.black87, Colors.transparent],
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  ignoring: !_overlaysVisible,
+                  child: AnimatedOpacity(
+                    opacity: _overlaysVisible ? 1 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.black87, Colors.transparent],
+                        ),
                       ),
-                    ),
-                    child: SafeArea(
-                      bottom: false,
-                      child: Row(
-                        children: [
-                          IconButton(
-                            onLongPress: _exitNow,
-                            onPressed: _handleBackPress,
-                            icon: const Icon(Icons.arrow_back),
-                            color: Colors.white,
-                            tooltip: 'Back',
-                          ),
-                          Expanded(
-                            child: Text(
-                              widget.game.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white),
+                      child: SafeArea(
+                        bottom: false,
+                        child: Row(
+                          children: [
+                            IconButton(
+                              onLongPress: _exitNow,
+                              onPressed: _handleBackPress,
+                              icon: const Icon(Icons.arrow_back),
+                              color: Colors.white,
+                              tooltip: 'Back',
                             ),
-                          ),
-                          IconButton(
-                            onPressed: _openSettings,
-                            icon: const Icon(Icons.tune),
-                            color: Colors.white,
-                            tooltip: 'Control settings',
-                          ),
-                          IconButton(
-                            onPressed: _editingLayout
-                                ? _finishEditing
-                                : _startEditing,
-                            icon: Icon(
-                              _editingLayout ? Icons.check : Icons.open_with,
+                            Expanded(
+                              child: Text(
+                                widget.game.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white),
+                              ),
                             ),
-                            color: Colors.white,
-                            tooltip: _editingLayout
-                                ? 'Done moving controls'
-                                : 'Move controls',
-                          ),
-                          IconButton(
-                            onPressed: _nes == null
-                                ? null
-                                : () {
-                                    _noteInteraction();
-                                    _nes!.reset();
-                                  },
-                            icon: const Icon(Icons.refresh),
-                            color: Colors.white,
-                            tooltip: 'Reset',
-                          ),
-                        ],
+                            IconButton(
+                              onPressed: _openSettings,
+                              icon: const Icon(Icons.tune),
+                              color: Colors.white,
+                              tooltip: 'Control settings',
+                            ),
+                            IconButton(
+                              onPressed: _editingLayout
+                                  ? _finishEditing
+                                  : _startEditing,
+                              icon: Icon(
+                                _editingLayout ? Icons.check : Icons.open_with,
+                              ),
+                              color: Colors.white,
+                              tooltip: _editingLayout
+                                  ? 'Done moving controls'
+                                  : 'Move controls',
+                            ),
+                            IconButton(
+                              onPressed: _nes == null
+                                  ? null
+                                  : () {
+                                      _noteInteraction();
+                                      _nes!.reset();
+                                    },
+                              icon: const Icon(Icons.refresh),
+                              color: Colors.white,
+                              tooltip: 'Reset',
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            _buildControls(),
-          ],
-        ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DPad extends StatefulWidget {
-  const _DPad({required this.onChanged});
-
-  final void Function(int button, bool pressed) onChanged;
-
-  @override
-  State<_DPad> createState() => _DPadState();
-}
-
-class _DPadState extends State<_DPad> {
-  static const double _size = 132;
-  static const double _deadZone = 10;
-
-  static const List<int> _directions = [
-    Controller.buttonUp,
-    Controller.buttonDown,
-    Controller.buttonLeft,
-    Controller.buttonRight,
-  ];
-
-  int _active = 0;
-  int? _pointer;
-
-  void _update(Offset local) {
-    final dx = local.dx - _size / 2;
-    final dy = local.dy - _size / 2;
-    var next = 0;
-    if (dx < -_deadZone) next |= Controller.buttonLeft;
-    if (dx > _deadZone) next |= Controller.buttonRight;
-    if (dy < -_deadZone) next |= Controller.buttonUp;
-    if (dy > _deadZone) next |= Controller.buttonDown;
-    _apply(next);
-  }
-
-  void _apply(int next) {
-    final changed = _active ^ next;
-    if (changed == 0) return;
-    for (final button in _directions) {
-      if ((changed & button) != 0) {
-        widget.onChanged(button, (next & button) != 0);
-      }
-    }
-    setState(() => _active = next);
-  }
-
-  void _release() {
-    _pointer = null;
-    _apply(0);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: (event) {
-        _pointer = event.pointer;
-        _update(event.localPosition);
-      },
-      onPointerMove: (event) {
-        if (event.pointer == _pointer) _update(event.localPosition);
-      },
-      onPointerUp: (event) {
-        if (event.pointer == _pointer) _release();
-      },
-      onPointerCancel: (event) {
-        if (event.pointer == _pointer) _release();
-      },
-      child: SizedBox(
-        width: _size,
-        height: _size,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _PadButton(
-              icon: Icons.keyboard_arrow_up,
-              active: (_active & Controller.buttonUp) != 0,
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _PadButton(
-                  icon: Icons.keyboard_arrow_left,
-                  active: (_active & Controller.buttonLeft) != 0,
-                ),
-                const SizedBox(width: 44),
-                _PadButton(
-                  icon: Icons.keyboard_arrow_right,
-                  active: (_active & Controller.buttonRight) != 0,
-                ),
-              ],
-            ),
-            _PadButton(
-              icon: Icons.keyboard_arrow_down,
-              active: (_active & Controller.buttonDown) != 0,
-            ),
-          ],
+              _buildControls(),
+            ],
+          ),
         ),
       ),
-    );
-  }
-}
-
-class _AnalogStick extends StatefulWidget {
-  const _AnalogStick({required this.onChanged});
-
-  final void Function(int button, bool pressed) onChanged;
-
-  @override
-  State<_AnalogStick> createState() => _AnalogStickState();
-}
-
-class _AnalogStickState extends State<_AnalogStick> {
-  static const double _size = 140;
-  static const double _knob = 60;
-  static const List<int> _directions = [
-    Controller.buttonUp,
-    Controller.buttonDown,
-    Controller.buttonLeft,
-    Controller.buttonRight,
-  ];
-
-  int _active = 0;
-  Offset _knobOffset = Offset.zero;
-  int? _pointer;
-
-  void _update(Offset local) {
-    final center = Offset(_size / 2, _size / 2);
-    var d = local - center;
-    final maxTravel = (_size - _knob) / 2 + 8;
-    final distance = d.distance;
-    if (distance > maxTravel && distance > 0) {
-      d = d * (maxTravel / distance);
-    }
-
-    final threshold = _size * 0.18;
-    var next = 0;
-    if (d.dx < -threshold) next |= Controller.buttonLeft;
-    if (d.dx > threshold) next |= Controller.buttonRight;
-    if (d.dy < -threshold) next |= Controller.buttonUp;
-    if (d.dy > threshold) next |= Controller.buttonDown;
-
-    final changed = _active ^ next;
-    if (changed != 0) {
-      for (final button in _directions) {
-        if ((changed & button) != 0) {
-          widget.onChanged(button, (next & button) != 0);
-        }
-      }
-    }
-    setState(() {
-      _knobOffset = d;
-      _active = next;
-    });
-  }
-
-  void _release() {
-    _pointer = null;
-    if (_active != 0) {
-      for (final button in _directions) {
-        if ((_active & button) != 0) widget.onChanged(button, false);
-      }
-    }
-    setState(() {
-      _active = 0;
-      _knobOffset = Offset.zero;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: (event) {
-        _pointer = event.pointer;
-        _update(event.localPosition);
-      },
-      onPointerMove: (event) {
-        if (event.pointer == _pointer) _update(event.localPosition);
-      },
-      onPointerUp: (event) {
-        if (event.pointer == _pointer) _release();
-      },
-      onPointerCancel: (event) {
-        if (event.pointer == _pointer) _release();
-      },
-      child: SizedBox(
-        width: _size,
-        height: _size,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              width: _size,
-              height: _size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: scheme.surfaceContainerHighest.withAlpha(140),
-                border: Border.all(color: Colors.white24, width: 2),
-              ),
-            ),
-            Transform.translate(
-              offset: _knobOffset,
-              child: Container(
-                width: _knob,
-                height: _knob,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _active != 0
-                      ? scheme.primary
-                      : scheme.surfaceContainerHighest,
-                  border: Border.all(color: Colors.white30, width: 2),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PadButton extends StatelessWidget {
-  const _PadButton({
-    this.icon,
-    this.label,
-    this.width = 44,
-    this.height = 44,
-    this.active = false,
-    this.idleColor,
-    this.activeColor,
-    this.foregroundColor,
-    this.activeForegroundColor,
-    this.onChanged,
-  });
-
-  final IconData? icon;
-  final String? label;
-  final double width;
-  final double height;
-  final bool active;
-  final Color? idleColor;
-  final Color? activeColor;
-  final Color? foregroundColor;
-  final Color? activeForegroundColor;
-  final void Function(bool pressed)? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = active
-        ? (activeColor ?? scheme.primary)
-        : (idleColor ?? scheme.surfaceContainerHighest);
-    final foreground = active
-        ? (activeForegroundColor ?? scheme.onPrimary)
-        : (foregroundColor ?? scheme.onSurface);
-    final content = Container(
-      width: width,
-      height: height,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white24),
-      ),
-      child: icon != null
-          ? Icon(icon, size: 28, color: foreground)
-          : Text(
-              label ?? '',
-              style: TextStyle(
-                color: foreground,
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-    );
-    final onChanged = this.onChanged;
-    if (onChanged == null) return content;
-    return Listener(
-      onPointerDown: (_) => onChanged(true),
-      onPointerUp: (_) => onChanged(false),
-      onPointerCancel: (_) => onChanged(false),
-      child: content,
     );
   }
 }
