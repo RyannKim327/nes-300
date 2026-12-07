@@ -38,6 +38,7 @@ dependencies:
   bluetooth_low_energy: ^6.2.1
   shared_preferences: ^2.5.6
   fluttertoast: ^10.0.3
+  http: ^1.6.0
 
 dev_dependencies:
   flutter_test:

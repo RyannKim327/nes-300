@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'data/control_settings.dart';
-import 'screens/home_screen.dart';
+import 'screens/page_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,7 +24,7 @@ class Nes300App extends StatelessWidget {
           brightness: Brightness.dark,
         ),
       ),
-      home: const HomeScreen(),
+      home: const PageScreen(page: 1),
     );
   }
 }

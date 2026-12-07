@@ -27,6 +27,9 @@ class ControlSettings extends ChangeNotifier {
   static const String _kActionScale = 'controls.actionScale';
   static const String _kSelectStartScale = 'controls.selectStartScale';
   static const String _kTurboScale = 'controls.turboScale';
+  static const String _kActionGap = 'controls.actionGap';
+  static const String _kSelectStartGap = 'controls.selectStartGap';
+  static const String _kTurboGap = 'controls.turboGap';
 
   static const Offset _defaultNav = Offset(0.16, 0.82);
   static const Offset _defaultAction = Offset(0.82, 0.78);
@@ -36,6 +39,10 @@ class ControlSettings extends ChangeNotifier {
   static const double minControlScale = 0.6;
   static const double maxControlScale = 2.0;
   static const double defaultControlScale = 1.0;
+
+  static const double minButtonGap = 0;
+  static const double maxButtonGap = 48;
+  static const double defaultButtonGap = 14;
 
   SharedPreferences? _prefs;
   bool _showTurbo = false;
@@ -49,6 +56,9 @@ class ControlSettings extends ChangeNotifier {
   double _actionScale = defaultControlScale;
   double _selectStartScale = defaultControlScale;
   double _turboScale = defaultControlScale;
+  double _actionGap = defaultButtonGap;
+  double _selectStartGap = defaultButtonGap;
+  double _turboGap = defaultButtonGap;
 
   bool get showTurbo => _showTurbo;
   DpadStyle get dpadStyle => _dpadStyle;
@@ -61,12 +71,21 @@ class ControlSettings extends ChangeNotifier {
   double get actionScale => _actionScale;
   double get selectStartScale => _selectStartScale;
   double get turboScale => _turboScale;
+  double get actionGap => _actionGap;
+  double get selectStartGap => _selectStartGap;
+  double get turboGap => _turboGap;
 
   static double clampScale(double value) =>
       value.clamp(minControlScale, maxControlScale).toDouble();
 
+  static double clampGap(double value) =>
+      value.clamp(minButtonGap, maxButtonGap).toDouble();
+
   static double _readScale(SharedPreferences prefs, String key) =>
       clampScale(prefs.getDouble(key) ?? defaultControlScale);
+
+  static double _readGap(SharedPreferences prefs, String key) =>
+      clampGap(prefs.getDouble(key) ?? defaultButtonGap);
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -103,6 +122,9 @@ class ControlSettings extends ChangeNotifier {
     _actionScale = _readScale(prefs, _kActionScale);
     _selectStartScale = _readScale(prefs, _kSelectStartScale);
     _turboScale = _readScale(prefs, _kTurboScale);
+    _actionGap = _readGap(prefs, _kActionGap);
+    _selectStartGap = _readGap(prefs, _kSelectStartGap);
+    _turboGap = _readGap(prefs, _kTurboGap);
     notifyListeners();
   }
 
@@ -182,6 +204,27 @@ class ControlSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setActionGap(double value) {
+    final next = clampGap(value);
+    if (_actionGap == next) return;
+    _actionGap = next;
+    notifyListeners();
+  }
+
+  void setSelectStartGap(double value) {
+    final next = clampGap(value);
+    if (_selectStartGap == next) return;
+    _selectStartGap = next;
+    notifyListeners();
+  }
+
+  void setTurboGap(double value) {
+    final next = clampGap(value);
+    if (_turboGap == next) return;
+    _turboGap = next;
+    notifyListeners();
+  }
+
   Future<void> savePositions() async {
     final prefs = _prefs;
     if (prefs == null) return;
@@ -197,6 +240,9 @@ class ControlSettings extends ChangeNotifier {
     await prefs.setDouble(_kActionScale, _actionScale);
     await prefs.setDouble(_kSelectStartScale, _selectStartScale);
     await prefs.setDouble(_kTurboScale, _turboScale);
+    await prefs.setDouble(_kActionGap, _actionGap);
+    await prefs.setDouble(_kSelectStartGap, _selectStartGap);
+    await prefs.setDouble(_kTurboGap, _turboGap);
   }
 
   Future<void> resetPositions() async {
@@ -208,6 +254,9 @@ class ControlSettings extends ChangeNotifier {
     _actionScale = defaultControlScale;
     _selectStartScale = defaultControlScale;
     _turboScale = defaultControlScale;
+    _actionGap = defaultButtonGap;
+    _selectStartGap = defaultButtonGap;
+    _turboGap = defaultButtonGap;
     notifyListeners();
     await savePositions();
   }

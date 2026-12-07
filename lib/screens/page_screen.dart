@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 import '../data/control_settings.dart';
 import '../data/games.dart';
 import '../nes/controller.dart';
+import '../widgets/feedback_dialog.dart';
 import '../widgets/on_screen_controls.dart';
+import 'control_settings_screen.dart';
 import 'emulator_screen.dart';
 
 class PageScreen extends StatefulWidget {
@@ -140,6 +142,21 @@ class _PageScreenState extends State<PageScreen> {
         });
   }
 
+  void _openSettings() {
+    _autoHideTimer?.cancel();
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            builder: (context) => const ControlSettingsScreen(),
+          ),
+        )
+        .then((_) {
+          if (!mounted) return;
+          _focusNode.requestFocus();
+          _scheduleAutoHide();
+        });
+  }
+
   void _onButton(int button, bool pressed) {
     _noteInteraction();
     if (!pressed) return;
@@ -237,7 +254,7 @@ class _PageScreenState extends State<PageScreen> {
                         ),
                       ),
                       _buildMenu(canvas, pageGames),
-                      _buildHomeButton(),
+                      _buildTopButtons(),
                       _buildControlsLayer(canvas),
                     ],
                   );
@@ -391,19 +408,54 @@ class _PageScreenState extends State<PageScreen> {
     );
   }
 
-  Widget _buildHomeButton() {
+  Widget _buildTopButtons() {
+    final canPop = Navigator.of(context).canPop();
     return Positioned(
       top: 4,
       right: 4,
-      child: Material(
-        color: Colors.white.withAlpha(180),
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (canPop) ...[
+            _circleButton(
+              icon: Icons.arrow_back,
+              tooltip: 'Back',
+              onTap: () => Navigator.of(context).maybePop(),
+            ),
+            const SizedBox(width: 6),
+          ],
+          _circleButton(
+            icon: Icons.feedback_outlined,
+            tooltip: 'Feedback',
+            onTap: () => showFeedbackDialog(context),
+          ),
+          const SizedBox(width: 6),
+          _circleButton(
+            icon: Icons.settings_outlined,
+            tooltip: 'Settings',
+            onTap: _openSettings,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _circleButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.white.withAlpha(180),
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: Tooltip(
+        message: tooltip,
         child: InkWell(
-          onTap: () => Navigator.of(context).maybePop(),
-          child: const Padding(
-            padding: EdgeInsets.all(9),
-            child: Icon(Icons.arrow_back, color: Colors.black, size: 22),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(9),
+            child: Icon(icon, color: Colors.black, size: 22),
           ),
         ),
       ),
@@ -428,6 +480,11 @@ class _PageScreenState extends State<PageScreen> {
     final directionPad = settings.dpadStyle == DpadStyle.analog
         ? AnalogStick(onChanged: _onButton)
         : DPad(onChanged: _onButton);
+    final actionWidth = math.max(118.0, 44.0 * 2 + settings.actionGap);
+    final selectStartWidth = math.max(
+      174.0,
+      74.0 * 2 + settings.selectStartGap,
+    );
     return [
       _place(
         canvas: canvas,
@@ -439,14 +496,14 @@ class _PageScreenState extends State<PageScreen> {
       _place(
         canvas: canvas,
         center: settings.actionCenter,
-        baseBox: const Size(118, 60),
+        baseBox: Size(actionWidth, 60),
         scale: settings.actionScale,
         child: _abPad(),
       ),
       _place(
         canvas: canvas,
         center: settings.selectStartCenter,
-        baseBox: const Size(174, 48),
+        baseBox: Size(selectStartWidth, 48),
         scale: settings.selectStartScale,
         child: _selectStartPad(),
       ),
@@ -454,6 +511,7 @@ class _PageScreenState extends State<PageScreen> {
   }
 
   Widget _abPad() {
+    final gap = ControlSettings.instance.actionGap;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -461,7 +519,7 @@ class _PageScreenState extends State<PageScreen> {
           label: 'B',
           onChanged: (pressed) => _onButton(Controller.buttonB, pressed),
         ),
-        const SizedBox(width: 14),
+        SizedBox(width: gap),
         PadButton(
           label: 'A',
           onChanged: (pressed) => _onButton(Controller.buttonA, pressed),
@@ -471,6 +529,7 @@ class _PageScreenState extends State<PageScreen> {
   }
 
   Widget _selectStartPad() {
+    final gap = ControlSettings.instance.selectStartGap;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -480,7 +539,7 @@ class _PageScreenState extends State<PageScreen> {
           height: 32,
           onChanged: (pressed) => _onButton(Controller.buttonSelect, pressed),
         ),
-        const SizedBox(width: 14),
+        SizedBox(width: gap),
         PadButton(
           label: 'START',
           width: 74,

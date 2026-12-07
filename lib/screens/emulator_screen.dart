@@ -414,6 +414,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
   }
 
   Widget _abPad() {
+    final gap = ControlSettings.instance.actionGap;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -421,7 +422,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
           label: 'B',
           onChanged: (pressed) => _setButton(Controller.buttonB, pressed),
         ),
-        const SizedBox(width: 14),
+        SizedBox(width: gap),
         PadButton(
           label: 'A',
           onChanged: (pressed) => _setButton(Controller.buttonA, pressed),
@@ -431,6 +432,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
   }
 
   Widget _selectStartPad() {
+    final gap = ControlSettings.instance.selectStartGap;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -440,7 +442,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
           height: 32,
           onChanged: (pressed) => _setButton(Controller.buttonSelect, pressed),
         ),
-        const SizedBox(width: 14),
+        SizedBox(width: gap),
         PadButton(
           label: 'START',
           width: 74,
@@ -452,6 +454,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
   }
 
   Widget _turboPad() {
+    final gap = ControlSettings.instance.turboGap;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -463,7 +466,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
           activeForegroundColor: Colors.white,
           onChanged: _setPadTurboB,
         ),
-        const SizedBox(width: 14),
+        SizedBox(width: gap),
         PadButton(
           label: 'A',
           idleColor: const Color(0xFFB71C1C),
@@ -605,9 +608,12 @@ class _EmulatorScreenState extends State<EmulatorScreen>
   Widget _buildControls() {
     final settings = ControlSettings.instance;
     const navBox = Size(152, 152);
-    const actionBox = Size(118, 60);
-    const selectStartBox = Size(174, 48);
-    const turboBox = Size(118, 60);
+    final actionBox = Size(math.max(118.0, 44.0 * 2 + settings.actionGap), 60);
+    final selectStartBox = Size(
+      math.max(174.0, 74.0 * 2 + settings.selectStartGap),
+      48,
+    );
+    final turboBox = Size(math.max(118.0, 44.0 * 2 + settings.turboGap), 60);
     final showTurbo = settings.showTurbo;
     return Positioned.fill(
       child: IgnorePointer(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/control_settings.dart';
+import '../widgets/feedback_dialog.dart';
 
 class ControlSettingsScreen extends StatelessWidget {
   const ControlSettingsScreen({super.key, this.allowLayoutEdit = false});
@@ -103,11 +104,42 @@ class ControlSettingsScreen extends StatelessWidget {
                 onChangeEnd: () => settings.savePositions(),
               ),
               const Divider(),
+              const _SectionHeader('Button spacing'),
+              _GapTile(
+                icon: Icons.horizontal_rule,
+                title: 'A / B gap',
+                value: settings.actionGap,
+                onChanged: settings.setActionGap,
+                onChangeEnd: () => settings.savePositions(),
+              ),
+              _GapTile(
+                icon: Icons.horizontal_rule,
+                title: 'SELECT / START gap',
+                value: settings.selectStartGap,
+                onChanged: settings.setSelectStartGap,
+                onChangeEnd: () => settings.savePositions(),
+              ),
+              _GapTile(
+                icon: Icons.horizontal_rule,
+                title: 'Turbo A / B gap',
+                value: settings.turboGap,
+                onChanged: settings.setTurboGap,
+                onChangeEnd: () => settings.savePositions(),
+              ),
+              const Divider(),
               ListTile(
                 leading: const Icon(Icons.center_focus_strong),
                 title: const Text('Reset layout'),
                 subtitle: const Text('Restore default positions and sizes'),
                 onTap: () => settings.resetPositions(),
+              ),
+              const Divider(),
+              const _SectionHeader('About'),
+              ListTile(
+                leading: const Icon(Icons.feedback_outlined),
+                title: const Text('Send feedback'),
+                subtitle: const Text('Share your experience with NES300'),
+                onTap: () => showFeedbackDialog(context),
               ),
               if (allowLayoutEdit)
                 ListTile(
@@ -157,6 +189,45 @@ class _ScaleTile extends StatelessWidget {
         max: ControlSettings.maxControlScale,
         divisions: 28,
         label: '${(value * 100).round()}%',
+        onChanged: onChanged,
+        onChangeEnd: (_) => onChangeEnd(),
+      ),
+    );
+  }
+}
+
+class _GapTile extends StatelessWidget {
+  const _GapTile({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    required this.onChangeEnd,
+  });
+
+  final IconData icon;
+  final String title;
+  final double value;
+  final ValueChanged<double> onChanged;
+  final VoidCallback onChangeEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(icon),
+      title: Row(
+        children: [
+          Expanded(child: Text(title)),
+          Text('${value.round()} px'),
+        ],
+      ),
+      subtitle: Slider(
+        value: value,
+        min: ControlSettings.minButtonGap,
+        max: ControlSettings.maxButtonGap,
+        divisions: (ControlSettings.maxButtonGap - ControlSettings.minButtonGap)
+            .round(),
+        label: '${value.round()} px',
         onChanged: onChanged,
         onChangeEnd: (_) => onChangeEnd(),
       ),

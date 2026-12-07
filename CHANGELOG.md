@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+
+### Changed
+- The app now opens directly on the page 1 game selection instead of the page list.
+
+### Added
+- Feedback dialog with username and message fields, accessible from the game menu and control settings.
+- Settings shortcut on the game selection screen.
+- Adjustable gaps between A/B, SELECT/START, and turbo A/B buttons.
+
 ## v0.1.0 - 2026-12-06
 
 ### Added

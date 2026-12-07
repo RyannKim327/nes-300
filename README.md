@@ -4,13 +4,16 @@ NES300 is a Flutter app that bundles a retro NES game library and a custom NES e
 
 ## Features
 
-- **Game library browser**: 15 pages with 10 games per page (150 titles total), each page shown with its cover art.
+- **Game library browser**: opens directly on the page 1 game selection, with 15 pages of 10 games each (150 titles total) navigable with the on-screen controls or keyboard.
+- **Feedback form**: share a username and message from the game menu or control settings.
 - **Built-in NES emulator**: Custom Dart implementation covering the CPU, PPU, APU, cartridge loading, and mappers (see `lib/nes/`).
 - **On-screen controls**: D-pad (cross or analog stick style), A/B buttons, SELECT/START, and optional turbo A/B buttons.
 - **Control customization**:
+  - Open settings directly from the game selection screen or the in-game menu.
   - Toggle turbo buttons.
   - Choose control visibility: always show, auto hide, or hidden (tap the screen to reveal).
   - Switch direction control between cross (+) and analog.
+  - Adjust the gap between A/B, SELECT/START, and turbo A/B buttons.
   - Drag control groups to reposition them on the game screen and save/reset the layout.
 - **Keyboard support** (desktop/web):
   - Arrow keys or `W/A/S/D`: D-pad
@@ -29,11 +32,11 @@ lib/
   audio/nes_audio.dart       # Audio streaming (SoLoud)
   data/
     games.dart               # Game catalog and page cover mapping
+    feedback_api.dart        # Feedback endpoint integration
     control_settings.dart    # Persisted control preferences/layout
   nes/                       # NES emulator core (CPU, PPU, APU, bus, cartridge, mappers)
   screens/
-    home_screen.dart         # Page grid / library home
-    page_screen.dart         # Per-page game list
+    page_screen.dart         # Game selection menu (landing screen)
     emulator_screen.dart     # Emulator view and on-screen controls
     control_settings_screen.dart
 assets/
