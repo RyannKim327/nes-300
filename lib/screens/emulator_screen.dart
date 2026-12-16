@@ -437,7 +437,7 @@ class _EmulatorScreenState extends State<EmulatorScreen>
       mainAxisSize: MainAxisSize.min,
       children: [
         PadButton(
-          label: 'SELECT',
+          label: 'MODE',
           width: 74,
           height: 32,
           onChanged: (pressed) => _setButton(Controller.buttonSelect, pressed),
