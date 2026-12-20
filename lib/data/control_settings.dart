@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'screen_orientation.dart';
+
 enum DpadStyle { cross, analog }
 
 enum ControlsVisibility { show, autoHide, hidden }
@@ -15,6 +17,7 @@ class ControlSettings extends ChangeNotifier {
   static const String _kLegacyShowTurboB = 'controls.showTurboB';
   static const String _kDpadStyle = 'controls.dpadStyle';
   static const String _kVisibility = 'controls.visibility';
+  static const String _kScreenOrientation = 'display.screenOrientation';
   static const String _kLeftX = 'controls.leftX';
   static const String _kLeftY = 'controls.leftY';
   static const String _kRightX = 'controls.rightX';
@@ -48,6 +51,7 @@ class ControlSettings extends ChangeNotifier {
   bool _showTurbo = false;
   DpadStyle _dpadStyle = DpadStyle.cross;
   ControlsVisibility _visibility = ControlsVisibility.show;
+  ScreenOrientation _screenOrientation = ScreenOrientation.auto;
   Offset _navCenter = _defaultNav;
   Offset _actionCenter = _defaultAction;
   Offset _selectStartCenter = _defaultSelectStart;
@@ -63,6 +67,7 @@ class ControlSettings extends ChangeNotifier {
   bool get showTurbo => _showTurbo;
   DpadStyle get dpadStyle => _dpadStyle;
   ControlsVisibility get visibility => _visibility;
+  ScreenOrientation get screenOrientation => _screenOrientation;
   Offset get navCenter => _navCenter;
   Offset get actionCenter => _actionCenter;
   Offset get selectStartCenter => _selectStartCenter;
@@ -101,6 +106,11 @@ class ControlSettings extends ChangeNotifier {
       'autoHide' => ControlsVisibility.autoHide,
       'hidden' => ControlsVisibility.hidden,
       _ => ControlsVisibility.show,
+    };
+    _screenOrientation = switch (prefs.getString(_kScreenOrientation)) {
+      'landscape' => ScreenOrientation.landscape,
+      'portrait' => ScreenOrientation.portrait,
+      _ => ScreenOrientation.auto,
     };
     _navCenter = Offset(
       prefs.getDouble(_kLeftX) ?? _defaultNav.dx,
@@ -144,6 +154,14 @@ class ControlSettings extends ChangeNotifier {
       ControlsVisibility.hidden => 'hidden',
       ControlsVisibility.show => 'show',
     });
+  }
+
+  Future<void> setScreenOrientation(ScreenOrientation value) async {
+    if (_screenOrientation == value) return;
+    _screenOrientation = value;
+    notifyListeners();
+    await _prefs?.setString(_kScreenOrientation, value.name);
+    await ScreenOrientationController.apply(value);
   }
 
   Future<void> setDpadStyle(DpadStyle value) async {

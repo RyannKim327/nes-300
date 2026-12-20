@@ -14,6 +14,7 @@ import '../nes/cartridge.dart';
 import '../nes/controller.dart';
 import '../nes/nes.dart';
 import '../widgets/on_screen_controls.dart';
+import '../widgets/video_frame.dart';
 import 'control_settings_screen.dart';
 
 class EmulatorScreen extends StatefulWidget {
@@ -29,8 +30,8 @@ class _EmulatorScreenState extends State<EmulatorScreen>
     with SingleTickerProviderStateMixin {
   static const int _frameMicros = 16639;
   static const int _width = 256;
-  static const int _height = 224;
-  static const int _cropTop = 8;
+  static const int _height = 240;
+  static const int _cropTop = 0;
   static const Duration _autoHideDelay = Duration(seconds: 4);
   static const Duration _exitConfirmDelay = Duration(seconds: 2);
 
@@ -542,45 +543,34 @@ class _EmulatorScreenState extends State<EmulatorScreen>
     );
   }
 
-  Rect _videoRect(Size canvas) {
-    final aspect = _width / _height;
-    var width = canvas.width;
-    var height = width / aspect;
-    if (height > canvas.height) {
-      height = canvas.height;
-      width = height * aspect;
-    }
-    return Rect.fromCenter(
-      center: canvas.center(Offset.zero),
-      width: width,
-      height: height,
-    );
-  }
-
   Widget _layoutTemplate() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final video = _videoRect(constraints.biggest);
+        final frame = videoFrameFor(constraints.biggest);
+        final video = frame.video;
         return Stack(
           children: [
+            VideoBezel(frame: frame),
             Positioned.fromRect(
               rect: video,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: const Color(0xFF101010),
-                  border: Border.all(color: Colors.white24, width: 2),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Center(
-                  child: Image.asset(
-                    'assets/branding/logo.png',
-                    width: video.width,
-                    height: video.height,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) => const Icon(
-                      Icons.videogame_asset,
-                      size: 96,
-                      color: Colors.white24,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF101010),
+                    border: Border.all(color: Colors.white24, width: 2),
+                  ),
+                  child: Center(
+                    child: Image.asset(
+                      'assets/branding/logo.png',
+                      width: video.width,
+                      height: video.height,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) => const Icon(
+                        Icons.videogame_asset,
+                        size: 96,
+                        color: Colors.white24,
+                      ),
                     ),
                   ),
                 ),
@@ -729,32 +719,46 @@ class _EmulatorScreenState extends State<EmulatorScreen>
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _editingLayout ? null : _handleSurfaceTap,
-                  child: Container(
-                    color: Colors.black,
-                    child: _editingLayout
-                        ? _layoutTemplate()
-                        : _error != null
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Text(
-                                _error!,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.redAccent),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final frame = videoFrameFor(constraints.biggest);
+                      final showVideo = !_editingLayout &&
+                          _error == null &&
+                          _screen != null;
+                      return Stack(
+                        children: [
+                          if (showVideo) VideoBezel(frame: frame),
+                          if (_editingLayout)
+                            _layoutTemplate()
+                          else if (_error != null)
+                            Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Text(
+                                  _error!,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: Colors.redAccent),
+                                ),
+                              ),
+                            )
+                          else
+                            Positioned.fromRect(
+                              rect: frame.video,
+                              child: RepaintBoundary(
+                                child: _screen == null
+                                    ? const Center(
+                                        child: CircularProgressIndicator(),
+                                      )
+                                    : RawImage(
+                                        image: _screen,
+                                        fit: BoxFit.fill,
+                                        filterQuality: FilterQuality.none,
+                                      ),
                               ),
                             ),
-                          )
-                        : RepaintBoundary(
-                            child: _screen == null
-                                ? const Center(
-                                    child: CircularProgressIndicator(),
-                                  )
-                                : RawImage(
-                                    image: _screen,
-                                    fit: BoxFit.contain,
-                                    filterQuality: FilterQuality.none,
-                                  ),
-                          ),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),

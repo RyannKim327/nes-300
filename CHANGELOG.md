@@ -6,8 +6,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - The app now opens directly on the page 1 game selection instead of the page list.
+- The game menu and emulator share a fixed 256x240 base screen. The background image and game list use the same base resolution, are shown in full (contain, no crop or stretch) and are scaled together in portrait and landscape. On-screen controls stay draggable in both orientations.
+- Menu backgrounds are resampled from the full source artwork to exact 256x240 assets, so the entire image fills the base with no cropping, bars or shifted layout.
+- The emulator now presents the full 256x240 PPU frame instead of cropping to 256x224.
 
 ### Added
+- Default screen orientation setting (auto, landscape, portrait). Auto follows the device sensor even when the device rotation lock is enabled on Android.
 - Feedback dialog with username and message fields, accessible from the game menu and control settings.
 - Settings shortcut on the game selection screen.
 - Adjustable gaps between A/B, SELECT/START, and turbo A/B buttons.

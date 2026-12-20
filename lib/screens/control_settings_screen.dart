@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/control_settings.dart';
+import '../data/screen_orientation.dart';
 import '../widgets/feedback_dialog.dart';
 
 class ControlSettingsScreen extends StatelessWidget {
@@ -18,6 +19,33 @@ class ControlSettingsScreen extends StatelessWidget {
           appBar: AppBar(title: const Text('Controls')),
           body: ListView(
             children: [
+              const _SectionHeader('Default screen orientation'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: SegmentedButton<ScreenOrientation>(
+                  segments: const [
+                    ButtonSegment<ScreenOrientation>(
+                      value: ScreenOrientation.auto,
+                      label: Text('Auto'),
+                      icon: Icon(Icons.screen_rotation),
+                    ),
+                    ButtonSegment<ScreenOrientation>(
+                      value: ScreenOrientation.landscape,
+                      label: Text('Landscape'),
+                      icon: Icon(Icons.stay_current_landscape),
+                    ),
+                    ButtonSegment<ScreenOrientation>(
+                      value: ScreenOrientation.portrait,
+                      label: Text('Portrait'),
+                      icon: Icon(Icons.stay_current_portrait),
+                    ),
+                  ],
+                  selected: {settings.screenOrientation},
+                  onSelectionChanged: (selection) =>
+                      settings.setScreenOrientation(selection.first),
+                ),
+              ),
+              const Divider(),
               const _SectionHeader('On-screen buttons'),
               SwitchListTile(
                 title: const Text('Turbo keys'),

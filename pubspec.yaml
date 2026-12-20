@@ -65,6 +65,7 @@ flutter:
   assets:
     - assets/branding/
     - assets/covers/
+    - assets/menu_base/
     - assets/Page 01/
     - assets/Page 02/
     - assets/Page 03/

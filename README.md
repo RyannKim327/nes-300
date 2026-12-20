@@ -23,6 +23,8 @@ NES300 is a Flutter app that bundles a retro NES game library and a custom NES e
   - `Esc`: Back/exit
 - **Audio**: NES APU audio output via `flutter_soloud`.
 - **Mobile-friendly play view**: Immersive fullscreen mode on Android/iOS during gameplay.
+- **Adaptive video area**: The game list and emulator use a fixed 256x240 base screen with a padded retro bezel in both portrait and landscape. The resampled background artwork and the menu text share that exact base resolution, so the entire image fills the base with no cropping or bars. On-screen controls remain movable.
+- **Orientation setting**: Choose auto, landscape, or portrait as the default. Auto rotates with the device sensor even when Android's rotation lock is on.
 
 ## Project structure
 

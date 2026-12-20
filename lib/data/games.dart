@@ -1087,9 +1087,9 @@ const Map<int, String> pageCovers = {
 
 /// Background artwork shown behind the game selection menu.
 ///
-/// The five new covers are used from page 6 onward, cycling through
-/// `page1.png` … `page5.png`. Pages before that keep their original
-/// cartridge-scan artwork.
+/// These are normalized to the 256x240 base resolution in `assets/menu_base/`,
+/// so the frame, padding and text layout stay identical in portrait and
+/// landscape. The five covers cycle from page 6 onward.
 const List<String> selectionCovers = [
   'assets/covers/page1.png',
   'assets/covers/page2.png',

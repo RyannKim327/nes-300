@@ -9,6 +9,7 @@ import '../data/games.dart';
 import '../nes/controller.dart';
 import '../widgets/feedback_dialog.dart';
 import '../widgets/on_screen_controls.dart';
+import '../widgets/video_frame.dart';
 import 'control_settings_screen.dart';
 import 'emulator_screen.dart';
 
@@ -226,25 +227,33 @@ class _PageScreenState extends State<PageScreen> {
         focusNode: _focusNode,
         autofocus: true,
         onKeyEvent: _handleKey,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              child: Image.asset(
-                background,
-                key: ValueKey(background),
-                fit: BoxFit.cover,
-                alignment: Alignment.center,
-                errorBuilder: (context, error, stackTrace) =>
-                    const SizedBox.shrink(),
-              ),
-            ),
-            SafeArea(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final canvas = constraints.biggest;
-                  return Stack(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final canvas = constraints.biggest;
+            final frame = videoFrameFor(canvas);
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                VideoBezel(frame: frame),
+                Positioned.fromRect(
+                  rect: frame.video,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(frame.portrait ? 8 : 0),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      child: Image.asset(
+                        background,
+                        key: ValueKey(background),
+                        fit: BoxFit.fill,
+                        alignment: Alignment.center,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                ),
+                SafeArea(
+                  child: Stack(
                     fit: StackFit.expand,
                     children: [
                       Positioned.fill(
@@ -253,15 +262,28 @@ class _PageScreenState extends State<PageScreen> {
                           onTap: _handleSurfaceTap,
                         ),
                       ),
-                      _buildMenu(canvas, pageGames),
+                      Positioned.fromRect(
+                        rect: frame.video,
+                        child: FittedBox(
+                          fit: BoxFit.fill,
+                          child: SizedBox(
+                            width: kVideoWidth,
+                            height: kVideoHeight,
+                            child: _buildMenu(
+                              const Size(kVideoWidth, kVideoHeight),
+                              pageGames,
+                            ),
+                          ),
+                        ),
+                      ),
                       _buildTopButtons(),
                       _buildControlsLayer(canvas),
                     ],
-                  );
-                },
-              ),
-            ),
-          ],
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -271,7 +293,7 @@ class _PageScreenState extends State<PageScreen> {
   /// text, a numbered `1.Title` list in a single column near the left,
   /// `GAME MENU` above it and `PAGE n` below it.
   Widget _buildMenu(Size canvas, List<Game> pageGames) {
-    final left = (canvas.width * 0.25)
+    final left = (canvas.width * 0.1)
         .clamp(48.0, canvas.width * 0.34)
         .toDouble();
     final listFont = (canvas.height * 0.044).clamp(12.0, 34.0).toDouble();
@@ -284,7 +306,7 @@ class _PageScreenState extends State<PageScreen> {
       math.max(16.0, canvas.width * 0.065),
     );
     final pageFont = math.min(
-      (canvas.height * 0.052).clamp(14.0, 38.0).toDouble(),
+      (canvas.height * 0.052).clamp(18.0, 48.0).toDouble(),
       math.max(13.0, canvas.width * 0.08),
     );
     final markerWidth = listFont * 0.9;
@@ -292,10 +314,10 @@ class _PageScreenState extends State<PageScreen> {
     final rowPad = (listFont * 0.12).clamp(2.0, 5.0).toDouble();
     final markerLeft = left - rowPad - markerWidth - markerGap;
     final listWidth = (canvas.width - left - 12)
-        .clamp(120.0, canvas.width * 0.55)
+        .clamp(120.0, canvas.width * 0.72)
         .toDouble();
     final titleTop = (listTop - titleFont * 1.5).clamp(6.0, listTop).toDouble();
-    final pageTop = listTop + rowStep * pageGames.length + rowStep * 1.5;
+    final pageTop = listTop + rowStep * pageGames.length + rowStep * 1.25;
 
     return Stack(
       fit: StackFit.expand,
