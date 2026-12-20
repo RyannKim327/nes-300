@@ -236,6 +236,7 @@ class PadButton extends StatelessWidget {
     this.height = 44,
     this.active = false,
     this.idleColor,
+    this.fontSize = 13,
     this.activeColor,
     this.foregroundColor,
     this.activeForegroundColor,
@@ -245,6 +246,7 @@ class PadButton extends StatelessWidget {
   final IconData? icon;
   final String? label;
   final double width;
+  final double fontSize;
   final double height;
   final bool active;
   final Color? idleColor;
@@ -277,7 +279,7 @@ class PadButton extends StatelessWidget {
               label ?? '',
               style: TextStyle(
                 color: foreground,
-                fontSize: 13,
+                fontSize: fontSize,
                 fontWeight: FontWeight.bold,
               ),
             ),

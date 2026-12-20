@@ -7,6 +7,62 @@ enum DpadStyle { cross, analog }
 
 enum ControlsVisibility { show, autoHide, hidden }
 
+class _ControlLayout {
+  const _ControlLayout({
+    required this.navCenter,
+    required this.actionCenter,
+    required this.selectStartCenter,
+    required this.turboCenter,
+    required this.navScale,
+    required this.actionScale,
+    required this.selectStartScale,
+    required this.turboScale,
+    required this.actionGap,
+    required this.selectStartGap,
+    required this.turboGap,
+  });
+
+  final Offset navCenter;
+  final Offset actionCenter;
+  final Offset selectStartCenter;
+  final Offset turboCenter;
+  final double navScale;
+  final double actionScale;
+  final double selectStartScale;
+  final double turboScale;
+  final double actionGap;
+  final double selectStartGap;
+  final double turboGap;
+
+  _ControlLayout copyWith({
+    Offset? navCenter,
+    Offset? actionCenter,
+    Offset? selectStartCenter,
+    Offset? turboCenter,
+    double? navScale,
+    double? actionScale,
+    double? selectStartScale,
+    double? turboScale,
+    double? actionGap,
+    double? selectStartGap,
+    double? turboGap,
+  }) {
+    return _ControlLayout(
+      navCenter: navCenter ?? this.navCenter,
+      actionCenter: actionCenter ?? this.actionCenter,
+      selectStartCenter: selectStartCenter ?? this.selectStartCenter,
+      turboCenter: turboCenter ?? this.turboCenter,
+      navScale: navScale ?? this.navScale,
+      actionScale: actionScale ?? this.actionScale,
+      selectStartScale: selectStartScale ?? this.selectStartScale,
+      turboScale: turboScale ?? this.turboScale,
+      actionGap: actionGap ?? this.actionGap,
+      selectStartGap: selectStartGap ?? this.selectStartGap,
+      turboGap: turboGap ?? this.turboGap,
+    );
+  }
+}
+
 class ControlSettings extends ChangeNotifier {
   ControlSettings._();
 
@@ -34,10 +90,10 @@ class ControlSettings extends ChangeNotifier {
   static const String _kSelectStartGap = 'controls.selectStartGap';
   static const String _kTurboGap = 'controls.turboGap';
 
-  static const Offset _defaultNav = Offset(0.16, 0.82);
-  static const Offset _defaultAction = Offset(0.82, 0.78);
+  static const Offset _defaultNav = Offset(0.15, 0.83);
+  static const Offset _defaultAction = Offset(0.85, 0.9);
   static const Offset _defaultSelectStart = Offset(0.5, 0.9);
-  static const Offset _defaultTurbo = Offset(0.82, 0.78);
+  static const Offset _defaultTurbo = Offset(0.85, 0.8);
 
   static const double minControlScale = 0.6;
   static const double maxControlScale = 2.0;
@@ -47,38 +103,50 @@ class ControlSettings extends ChangeNotifier {
   static const double maxButtonGap = 48;
   static const double defaultButtonGap = 14;
 
+  static const _ControlLayout _defaultLayout = _ControlLayout(
+    navCenter: _defaultNav,
+    actionCenter: _defaultAction,
+    selectStartCenter: _defaultSelectStart,
+    turboCenter: _defaultTurbo,
+    navScale: defaultControlScale,
+    actionScale: defaultControlScale,
+    selectStartScale: defaultControlScale,
+    turboScale: defaultControlScale,
+    actionGap: defaultButtonGap,
+    selectStartGap: defaultButtonGap,
+    turboGap: defaultButtonGap,
+  );
+
   SharedPreferences? _prefs;
   bool _showTurbo = false;
   DpadStyle _dpadStyle = DpadStyle.cross;
   ControlsVisibility _visibility = ControlsVisibility.show;
   ScreenOrientation _screenOrientation = ScreenOrientation.auto;
-  Offset _navCenter = _defaultNav;
-  Offset _actionCenter = _defaultAction;
-  Offset _selectStartCenter = _defaultSelectStart;
-  Offset _turboCenter = _defaultTurbo;
-  double _navScale = defaultControlScale;
-  double _actionScale = defaultControlScale;
-  double _selectStartScale = defaultControlScale;
-  double _turboScale = defaultControlScale;
-  double _actionGap = defaultButtonGap;
-  double _selectStartGap = defaultButtonGap;
-  double _turboGap = defaultButtonGap;
+  Orientation _layoutOrientation = Orientation.landscape;
+  _ControlLayout _portraitLayout = _defaultLayout;
+  _ControlLayout _landscapeLayout = _defaultLayout;
 
   bool get showTurbo => _showTurbo;
   DpadStyle get dpadStyle => _dpadStyle;
   ControlsVisibility get visibility => _visibility;
   ScreenOrientation get screenOrientation => _screenOrientation;
-  Offset get navCenter => _navCenter;
-  Offset get actionCenter => _actionCenter;
-  Offset get selectStartCenter => _selectStartCenter;
-  Offset get turboCenter => _turboCenter;
-  double get navScale => _navScale;
-  double get actionScale => _actionScale;
-  double get selectStartScale => _selectStartScale;
-  double get turboScale => _turboScale;
-  double get actionGap => _actionGap;
-  double get selectStartGap => _selectStartGap;
-  double get turboGap => _turboGap;
+  Orientation get layoutOrientation => _layoutOrientation;
+  bool get isPortraitLayout => _layoutOrientation == Orientation.portrait;
+
+  _ControlLayout get _layout =>
+      isPortraitLayout ? _portraitLayout : _landscapeLayout;
+
+  Offset get navCenter => _layout.navCenter;
+  Offset get actionCenter => _layout.actionCenter;
+  Offset get selectStartCenter => _layout.selectStartCenter;
+  Offset get turboCenter => _layout.turboCenter;
+  double get navScale => _layout.navScale;
+  double get actionScale => _layout.actionScale;
+  double get selectStartScale => _layout.selectStartScale;
+  double get turboScale => _layout.turboScale;
+  double get actionGap => _layout.actionGap;
+  double get selectStartGap => _layout.selectStartGap;
+  double get turboGap => _layout.turboGap;
 
   static double clampScale(double value) =>
       value.clamp(minControlScale, maxControlScale).toDouble();
@@ -86,11 +154,81 @@ class ControlSettings extends ChangeNotifier {
   static double clampGap(double value) =>
       value.clamp(minButtonGap, maxButtonGap).toDouble();
 
-  static double _readScale(SharedPreferences prefs, String key) =>
-      clampScale(prefs.getDouble(key) ?? defaultControlScale);
+  static String _k(String base, Orientation o) =>
+      '$base.${o == Orientation.portrait ? 'portrait' : 'landscape'}';
 
-  static double _readGap(SharedPreferences prefs, String key) =>
-      clampGap(prefs.getDouble(key) ?? defaultButtonGap);
+  static double _readScale(
+    SharedPreferences prefs,
+    String key,
+    double fallback,
+  ) => clampScale(prefs.getDouble(key) ?? fallback);
+
+  static double _readGap(
+    SharedPreferences prefs,
+    String key,
+    double fallback,
+  ) => clampGap(prefs.getDouble(key) ?? fallback);
+
+  static Offset _readOffset(
+    SharedPreferences prefs,
+    String xKey,
+    String yKey,
+    Offset fallback,
+  ) {
+    return Offset(
+      prefs.getDouble(xKey) ?? fallback.dx,
+      prefs.getDouble(yKey) ?? fallback.dy,
+    );
+  }
+
+  _ControlLayout _readLayout(
+    SharedPreferences prefs,
+    Orientation o, {
+    _ControlLayout? fallback,
+  }) {
+    final base = fallback ?? _defaultLayout;
+    return _ControlLayout(
+      navCenter: _readOffset(
+        prefs,
+        _k(_kLeftX, o),
+        _k(_kLeftY, o),
+        base.navCenter,
+      ),
+      actionCenter: _readOffset(
+        prefs,
+        _k(_kRightX, o),
+        _k(_kRightY, o),
+        base.actionCenter,
+      ),
+      selectStartCenter: _readOffset(
+        prefs,
+        _k(_kSelectStartX, o),
+        _k(_kSelectStartY, o),
+        base.selectStartCenter,
+      ),
+      turboCenter: _readOffset(
+        prefs,
+        _k(_kTurboX, o),
+        _k(_kTurboY, o),
+        base.turboCenter,
+      ),
+      navScale: _readScale(prefs, _k(_kNavScale, o), base.navScale),
+      actionScale: _readScale(prefs, _k(_kActionScale, o), base.actionScale),
+      selectStartScale: _readScale(
+        prefs,
+        _k(_kSelectStartScale, o),
+        base.selectStartScale,
+      ),
+      turboScale: _readScale(prefs, _k(_kTurboScale, o), base.turboScale),
+      actionGap: _readGap(prefs, _k(_kActionGap, o), base.actionGap),
+      selectStartGap: _readGap(
+        prefs,
+        _k(_kSelectStartGap, o),
+        base.selectStartGap,
+      ),
+      turboGap: _readGap(prefs, _k(_kTurboGap, o), base.turboGap),
+    );
+  }
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -112,29 +250,53 @@ class ControlSettings extends ChangeNotifier {
       'portrait' => ScreenOrientation.portrait,
       _ => ScreenOrientation.auto,
     };
-    _navCenter = Offset(
-      prefs.getDouble(_kLeftX) ?? _defaultNav.dx,
-      prefs.getDouble(_kLeftY) ?? _defaultNav.dy,
+
+    // Migrate legacy (non-orientation) layout into landscape, then seed portrait
+    // from landscape when portrait has no saved layout yet.
+    final hasLegacy =
+        prefs.containsKey(_kLeftX) || prefs.containsKey(_kNavScale);
+    final legacy = hasLegacy
+        ? _ControlLayout(
+            navCenter: _readOffset(prefs, _kLeftX, _kLeftY, _defaultNav),
+            actionCenter: _readOffset(
+              prefs,
+              _kRightX,
+              _kRightY,
+              _defaultAction,
+            ),
+            selectStartCenter: _readOffset(
+              prefs,
+              _kSelectStartX,
+              _kSelectStartY,
+              _defaultSelectStart,
+            ),
+            turboCenter: _readOffset(prefs, _kTurboX, _kTurboY, _defaultTurbo),
+            navScale: _readScale(prefs, _kNavScale, defaultControlScale),
+            actionScale: _readScale(prefs, _kActionScale, defaultControlScale),
+            selectStartScale: _readScale(
+              prefs,
+              _kSelectStartScale,
+              defaultControlScale,
+            ),
+            turboScale: _readScale(prefs, _kTurboScale, defaultControlScale),
+            actionGap: _readGap(prefs, _kActionGap, defaultButtonGap),
+            selectStartGap: _readGap(prefs, _kSelectStartGap, defaultButtonGap),
+            turboGap: _readGap(prefs, _kTurboGap, defaultButtonGap),
+          )
+        : null;
+
+    _landscapeLayout = _readLayout(
+      prefs,
+      Orientation.landscape,
+      fallback: legacy ?? _defaultLayout,
     );
-    _actionCenter = Offset(
-      prefs.getDouble(_kRightX) ?? _defaultAction.dx,
-      prefs.getDouble(_kRightY) ?? _defaultAction.dy,
-    );
-    _selectStartCenter = Offset(
-      prefs.getDouble(_kSelectStartX) ?? _defaultSelectStart.dx,
-      prefs.getDouble(_kSelectStartY) ?? _defaultSelectStart.dy,
-    );
-    _turboCenter = Offset(
-      prefs.getDouble(_kTurboX) ?? _defaultTurbo.dx,
-      prefs.getDouble(_kTurboY) ?? _defaultTurbo.dy,
-    );
-    _navScale = _readScale(prefs, _kNavScale);
-    _actionScale = _readScale(prefs, _kActionScale);
-    _selectStartScale = _readScale(prefs, _kSelectStartScale);
-    _turboScale = _readScale(prefs, _kTurboScale);
-    _actionGap = _readGap(prefs, _kActionGap);
-    _selectStartGap = _readGap(prefs, _kSelectStartGap);
-    _turboGap = _readGap(prefs, _kTurboGap);
+    final hasPortrait =
+        prefs.containsKey(_k(_kLeftX, Orientation.portrait)) ||
+        prefs.containsKey(_k(_kNavScale, Orientation.portrait));
+    _portraitLayout = hasPortrait
+        ? _readLayout(prefs, Orientation.portrait, fallback: _landscapeLayout)
+        : (legacy ?? _landscapeLayout);
+
     notifyListeners();
   }
 
@@ -174,108 +336,100 @@ class ControlSettings extends ChangeNotifier {
     );
   }
 
-  void setNavCenter(Offset value) {
-    _navCenter = value;
+  void updateLayoutOrientation(Orientation value) {
+    if (_layoutOrientation == value) return;
+    _layoutOrientation = value;
+    // Defer notification to avoid setState/markNeedsBuild during build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_layoutOrientation == value) notifyListeners();
+    });
+  }
+
+  void _updateLayout(_ControlLayout Function(_ControlLayout) mutate) {
+    final next = mutate(_layout);
+    if (isPortraitLayout) {
+      _portraitLayout = next;
+    } else {
+      _landscapeLayout = next;
+    }
     notifyListeners();
   }
 
-  void setActionCenter(Offset value) {
-    _actionCenter = value;
-    notifyListeners();
-  }
-
-  void setSelectStartCenter(Offset value) {
-    _selectStartCenter = value;
-    notifyListeners();
-  }
-
-  void setTurboCenter(Offset value) {
-    _turboCenter = value;
-    notifyListeners();
-  }
+  void setNavCenter(Offset value) =>
+      _updateLayout((l) => l.copyWith(navCenter: value));
+  void setActionCenter(Offset value) =>
+      _updateLayout((l) => l.copyWith(actionCenter: value));
+  void setSelectStartCenter(Offset value) =>
+      _updateLayout((l) => l.copyWith(selectStartCenter: value));
+  void setTurboCenter(Offset value) =>
+      _updateLayout((l) => l.copyWith(turboCenter: value));
 
   void setNavScale(double value) {
     final next = clampScale(value);
-    if (_navScale == next) return;
-    _navScale = next;
-    notifyListeners();
+    if (_layout.navScale == next) return;
+    _updateLayout((l) => l.copyWith(navScale: next));
   }
 
   void setActionScale(double value) {
     final next = clampScale(value);
-    if (_actionScale == next) return;
-    _actionScale = next;
-    notifyListeners();
+    if (_layout.actionScale == next) return;
+    _updateLayout((l) => l.copyWith(actionScale: next));
   }
 
   void setSelectStartScale(double value) {
     final next = clampScale(value);
-    if (_selectStartScale == next) return;
-    _selectStartScale = next;
-    notifyListeners();
+    if (_layout.selectStartScale == next) return;
+    _updateLayout((l) => l.copyWith(selectStartScale: next));
   }
 
   void setTurboScale(double value) {
     final next = clampScale(value);
-    if (_turboScale == next) return;
-    _turboScale = next;
-    notifyListeners();
+    if (_layout.turboScale == next) return;
+    _updateLayout((l) => l.copyWith(turboScale: next));
   }
 
   void setActionGap(double value) {
     final next = clampGap(value);
-    if (_actionGap == next) return;
-    _actionGap = next;
-    notifyListeners();
+    if (_layout.actionGap == next) return;
+    _updateLayout((l) => l.copyWith(actionGap: next));
   }
 
   void setSelectStartGap(double value) {
     final next = clampGap(value);
-    if (_selectStartGap == next) return;
-    _selectStartGap = next;
-    notifyListeners();
+    if (_layout.selectStartGap == next) return;
+    _updateLayout((l) => l.copyWith(selectStartGap: next));
   }
 
   void setTurboGap(double value) {
     final next = clampGap(value);
-    if (_turboGap == next) return;
-    _turboGap = next;
-    notifyListeners();
+    if (_layout.turboGap == next) return;
+    _updateLayout((l) => l.copyWith(turboGap: next));
   }
 
   Future<void> savePositions() async {
     final prefs = _prefs;
     if (prefs == null) return;
-    await prefs.setDouble(_kLeftX, _navCenter.dx);
-    await prefs.setDouble(_kLeftY, _navCenter.dy);
-    await prefs.setDouble(_kRightX, _actionCenter.dx);
-    await prefs.setDouble(_kRightY, _actionCenter.dy);
-    await prefs.setDouble(_kSelectStartX, _selectStartCenter.dx);
-    await prefs.setDouble(_kSelectStartY, _selectStartCenter.dy);
-    await prefs.setDouble(_kTurboX, _turboCenter.dx);
-    await prefs.setDouble(_kTurboY, _turboCenter.dy);
-    await prefs.setDouble(_kNavScale, _navScale);
-    await prefs.setDouble(_kActionScale, _actionScale);
-    await prefs.setDouble(_kSelectStartScale, _selectStartScale);
-    await prefs.setDouble(_kTurboScale, _turboScale);
-    await prefs.setDouble(_kActionGap, _actionGap);
-    await prefs.setDouble(_kSelectStartGap, _selectStartGap);
-    await prefs.setDouble(_kTurboGap, _turboGap);
+    final o = _layoutOrientation;
+    final l = _layout;
+    await prefs.setDouble(_k(_kLeftX, o), l.navCenter.dx);
+    await prefs.setDouble(_k(_kLeftY, o), l.navCenter.dy);
+    await prefs.setDouble(_k(_kRightX, o), l.actionCenter.dx);
+    await prefs.setDouble(_k(_kRightY, o), l.actionCenter.dy);
+    await prefs.setDouble(_k(_kSelectStartX, o), l.selectStartCenter.dx);
+    await prefs.setDouble(_k(_kSelectStartY, o), l.selectStartCenter.dy);
+    await prefs.setDouble(_k(_kTurboX, o), l.turboCenter.dx);
+    await prefs.setDouble(_k(_kTurboY, o), l.turboCenter.dy);
+    await prefs.setDouble(_k(_kNavScale, o), l.navScale);
+    await prefs.setDouble(_k(_kActionScale, o), l.actionScale);
+    await prefs.setDouble(_k(_kSelectStartScale, o), l.selectStartScale);
+    await prefs.setDouble(_k(_kTurboScale, o), l.turboScale);
+    await prefs.setDouble(_k(_kActionGap, o), l.actionGap);
+    await prefs.setDouble(_k(_kSelectStartGap, o), l.selectStartGap);
+    await prefs.setDouble(_k(_kTurboGap, o), l.turboGap);
   }
 
   Future<void> resetPositions() async {
-    _navCenter = _defaultNav;
-    _actionCenter = _defaultAction;
-    _selectStartCenter = _defaultSelectStart;
-    _turboCenter = _defaultTurbo;
-    _navScale = defaultControlScale;
-    _actionScale = defaultControlScale;
-    _selectStartScale = defaultControlScale;
-    _turboScale = defaultControlScale;
-    _actionGap = defaultButtonGap;
-    _selectStartGap = defaultButtonGap;
-    _turboGap = defaultButtonGap;
-    notifyListeners();
+    _updateLayout((_) => _defaultLayout);
     await savePositions();
   }
 }

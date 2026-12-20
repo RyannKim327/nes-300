@@ -32,7 +32,9 @@ VideoFrame videoFrameFor(Size size) {
   final sidePad = (size.width * (portrait ? 0.05 : 0.03))
       .clamp(12.0, 28.0)
       .toDouble();
-  final topPad = (size.height * 0.05).clamp(12.0, 36.0).toDouble();
+  final topPad = (size.height * (portrait ? 0.12 : 0.05))
+      .clamp(portrait ? 32.0 : 12.0, portrait ? 96.0 : 36.0)
+      .toDouble();
   final bottomPad = portrait ? 16.0 : topPad;
   final maxWidth = size.width - sidePad * 2;
   final maxHeight = size.height - topPad - bottomPad;
@@ -47,7 +49,7 @@ VideoFrame videoFrameFor(Size size) {
   final left = (size.width - width) / 2;
   final top = portrait ? topPad : (size.height - height) / 2;
   final video = Rect.fromLTWH(left, top, width, height);
-  final bezelPad = 0; 
+  final bezelPad = 0;
   return VideoFrame(
     canvas: canvas,
     video: video,

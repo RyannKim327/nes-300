@@ -359,14 +359,6 @@ class _EmulatorScreenState extends State<EmulatorScreen>
     _scheduleAutoHide();
   }
 
-  void _startEditing() {
-    _autoHideTimer?.cancel();
-    setState(() {
-      _editingLayout = true;
-      _overlaysVisible = true;
-    });
-  }
-
   void _finishEditing() {
     ControlSettings.instance.savePositions();
     setState(() => _editingLayout = false);
@@ -615,6 +607,10 @@ class _EmulatorScreenState extends State<EmulatorScreen>
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final canvas = constraints.biggest;
+                final orientation = canvas.width >= canvas.height
+                    ? Orientation.landscape
+                    : Orientation.portrait;
+                settings.updateLayoutOrientation(orientation);
                 return Stack(
                   children: [
                     _cluster(
@@ -656,22 +652,33 @@ class _EmulatorScreenState extends State<EmulatorScreen>
                       ),
                     if (_editingLayout)
                       Positioned(
-                        top: 8,
+                        top: orientation == Orientation.portrait ? 50 : 35,
                         left: 0,
                         right: 0,
                         child: Center(
                           child: Material(
                             color: Colors.black.withAlpha(180),
                             borderRadius: BorderRadius.circular(20),
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 8,
-                              ),
-                              child: Text(
-                                'Drag to move · pinch to resize',
-                                style: TextStyle(color: Colors.white),
-                              ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 8,
+                                  ),
+                                  child: Text(
+                                    'Drag to move · pinch to resize (${orientation == Orientation.portrait ? 'Portrait' : 'Landscape'})',
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                TextButton(
+                                  onPressed: _finishEditing,
+                                  child: const Text('Done'),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -722,9 +729,8 @@ class _EmulatorScreenState extends State<EmulatorScreen>
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final frame = videoFrameFor(constraints.biggest);
-                      final showVideo = !_editingLayout &&
-                          _error == null &&
-                          _screen != null;
+                      final showVideo =
+                          !_editingLayout && _error == null && _screen != null;
                       return Stack(
                         children: [
                           if (showVideo) VideoBezel(frame: frame),
@@ -737,7 +743,9 @@ class _EmulatorScreenState extends State<EmulatorScreen>
                                 child: Text(
                                   _error!,
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(color: Colors.redAccent),
+                                  style: const TextStyle(
+                                    color: Colors.redAccent,
+                                  ),
                                 ),
                               ),
                             )
@@ -803,18 +811,6 @@ class _EmulatorScreenState extends State<EmulatorScreen>
                               icon: const Icon(Icons.tune),
                               color: Colors.white,
                               tooltip: 'Control settings',
-                            ),
-                            IconButton(
-                              onPressed: _editingLayout
-                                  ? _finishEditing
-                                  : _startEditing,
-                              icon: Icon(
-                                _editingLayout ? Icons.check : Icons.open_with,
-                              ),
-                              color: Colors.white,
-                              tooltip: _editingLayout
-                                  ? 'Done moving controls'
-                                  : 'Move controls',
                             ),
                             IconButton(
                               onPressed: _nes == null

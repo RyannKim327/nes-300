@@ -24,7 +24,7 @@ void main() {
     expect(find.textContaining('1. 1942'), findsOneWidget);
     expect(find.textContaining('10. Contra'), findsOneWidget);
     expect(find.text('> '), findsOneWidget);
-    expect(find.text('SELECT'), findsOneWidget);
+    expect(find.text('MODE'), findsOneWidget);
     expect(find.text('START'), findsOneWidget);
     expect(find.text('A'), findsOneWidget);
     expect(find.text('B'), findsOneWidget);

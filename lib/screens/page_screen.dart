@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import '../data/control_settings.dart';
 import '../data/games.dart';
 import '../nes/controller.dart';
-import '../widgets/feedback_dialog.dart';
 import '../widgets/on_screen_controls.dart';
 import '../widgets/video_frame.dart';
 import 'control_settings_screen.dart';
@@ -31,6 +30,8 @@ class _PageScreenState extends State<PageScreen> {
   bool _overlaysVisible = true;
   Timer? _autoHideTimer;
   ControlsVisibility _lastVisibility = ControlsVisibility.show;
+  bool _editingLayout = false;
+  double _gestureStartScale = 1;
 
   static final int _firstPage = pageCovers.keys.reduce((a, b) => a < b ? a : b);
   static final int _lastPage = pageCovers.keys.reduce((a, b) => a > b ? a : b);
@@ -77,13 +78,13 @@ class _PageScreenState extends State<PageScreen> {
     if (ControlSettings.instance.visibility != ControlsVisibility.autoHide) {
       return;
     }
-    if (!_overlaysVisible) return;
+    if (!_overlaysVisible || _editingLayout) return;
     _scheduleAutoHide();
   }
 
   void _scheduleAutoHide() {
     _autoHideTimer?.cancel();
-    if (!mounted || !_overlaysVisible) return;
+    if (!mounted || !_overlaysVisible || _editingLayout) return;
     if (ControlSettings.instance.visibility != ControlsVisibility.autoHide) {
       return;
     }
@@ -146,21 +147,34 @@ class _PageScreenState extends State<PageScreen> {
   void _openSettings() {
     _autoHideTimer?.cancel();
     Navigator.of(context)
-        .push(
-          MaterialPageRoute<void>(
-            builder: (context) => const ControlSettingsScreen(),
+        .push<bool>(
+          MaterialPageRoute<bool>(
+            builder: (context) =>
+                const ControlSettingsScreen(allowLayoutEdit: true),
           ),
         )
-        .then((_) {
+        .then((edit) {
           if (!mounted) return;
           _focusNode.requestFocus();
+          if (edit == true) {
+            setState(() {
+              _editingLayout = true;
+              _overlaysVisible = true;
+            });
+          }
           _scheduleAutoHide();
         });
   }
 
+  void _finishEditing() {
+    ControlSettings.instance.savePositions();
+    setState(() => _editingLayout = false);
+    _scheduleAutoHide();
+  }
+
   void _onButton(int button, bool pressed) {
     _noteInteraction();
-    if (!pressed) return;
+    if (_editingLayout || !pressed) return;
     switch (button) {
       case Controller.buttonUp:
         _moveSelection(-1);
@@ -175,7 +189,8 @@ class _PageScreenState extends State<PageScreen> {
         _openSelected();
       case Controller.buttonB:
       case Controller.buttonSelect:
-        Navigator.of(context).maybePop();
+        _openSettings();
+      // Navigator.of(context).maybePop();
     }
   }
 
@@ -183,6 +198,11 @@ class _PageScreenState extends State<PageScreen> {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     _noteInteraction();
     final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape && _editingLayout) {
+      _finishEditing();
+      return KeyEventResult.handled;
+    }
+    if (_editingLayout) return KeyEventResult.ignored;
     if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.keyW) {
       _moveSelection(-1);
       return KeyEventResult.handled;
@@ -278,6 +298,43 @@ class _PageScreenState extends State<PageScreen> {
                       ),
                       _buildTopButtons(),
                       _buildControlsLayer(canvas),
+                      if (_editingLayout)
+                        Positioned(
+                          top: 8,
+                          left: 0,
+                          right: 0,
+                          child: SafeArea(
+                            bottom: false,
+                            child: Center(
+                              child: Material(
+                                color: Colors.black.withAlpha(180),
+                                borderRadius: BorderRadius.circular(20),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 8,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Layout mode (${canvas.width >= canvas.height ? 'Landscape' : 'Portrait'})',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      TextButton(
+                                        onPressed: _finishEditing,
+                                        child: const Text('Done'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -431,27 +488,12 @@ class _PageScreenState extends State<PageScreen> {
   }
 
   Widget _buildTopButtons() {
-    final canPop = Navigator.of(context).canPop();
     return Positioned(
       top: 4,
       right: 4,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (canPop) ...[
-            _circleButton(
-              icon: Icons.arrow_back,
-              tooltip: 'Back',
-              onTap: () => Navigator.of(context).maybePop(),
-            ),
-            const SizedBox(width: 6),
-          ],
-          _circleButton(
-            icon: Icons.feedback_outlined,
-            tooltip: 'Feedback',
-            onTap: () => showFeedbackDialog(context),
-          ),
-          const SizedBox(width: 6),
           _circleButton(
             icon: Icons.settings_outlined,
             tooltip: 'Settings',
@@ -484,20 +526,45 @@ class _PageScreenState extends State<PageScreen> {
     );
   }
 
+  void _dragCluster(
+    Offset center,
+    Offset delta,
+    Size canvas,
+    Size box,
+    void Function(Offset) update,
+  ) {
+    final minX = box.width / 2 / canvas.width;
+    final maxX = 1 - minX;
+    final minY = box.height / 2 / canvas.height;
+    final maxY = 1 - minY;
+    final nx = maxX <= minX
+        ? minX
+        : (center.dx + delta.dx / canvas.width).clamp(minX, maxX).toDouble();
+    final ny = maxY <= minY
+        ? minY
+        : (center.dy + delta.dy / canvas.height).clamp(minY, maxY).toDouble();
+    update(Offset(nx, ny));
+  }
+
   Widget _buildControlsLayer(Size canvas) {
+    final orientation = canvas.width >= canvas.height
+        ? Orientation.landscape
+        : Orientation.portrait;
+    ControlSettings.instance.updateLayoutOrientation(orientation);
     return Positioned.fill(
       child: IgnorePointer(
-        ignoring: !_overlaysVisible,
+        ignoring: !_overlaysVisible && !_editingLayout,
         child: AnimatedOpacity(
-          opacity: _overlaysVisible ? 1 : 0,
+          opacity: _overlaysVisible || _editingLayout ? 1 : 0,
           duration: const Duration(milliseconds: 180),
-          child: Stack(children: _buildControls(canvas)),
+          child: Stack(children: _buildControls(canvas, orientation)),
         ),
       ),
     );
   }
 
-  List<Widget> _buildControls(Size canvas) {
+  List<Widget> _buildControls(Size canvas, Orientation orientation) {
+    // orientation drives settings.updateLayoutOrientation() in the caller.
     final settings = ControlSettings.instance;
     final directionPad = settings.dpadStyle == DpadStyle.analog
         ? AnalogStick(onChanged: _onButton)
@@ -507,13 +574,18 @@ class _PageScreenState extends State<PageScreen> {
       174.0,
       74.0 * 2 + settings.selectStartGap,
     );
-    return [
+    final turboWidth = math.max(118.0, 44.0 * 2 + settings.turboGap);
+    final showTurbo = settings.showTurbo && _editingLayout;
+
+    final items = <Widget>[
       _place(
         canvas: canvas,
         center: settings.navCenter,
         baseBox: const Size(152, 152),
         scale: settings.navScale,
         child: directionPad,
+        onMoved: settings.setNavCenter,
+        onScaled: settings.setNavScale,
       ),
       _place(
         canvas: canvas,
@@ -521,6 +593,8 @@ class _PageScreenState extends State<PageScreen> {
         baseBox: Size(actionWidth, 60),
         scale: settings.actionScale,
         child: _abPad(),
+        onMoved: settings.setActionCenter,
+        onScaled: settings.setActionScale,
       ),
       _place(
         canvas: canvas,
@@ -528,8 +602,21 @@ class _PageScreenState extends State<PageScreen> {
         baseBox: Size(selectStartWidth, 48),
         scale: settings.selectStartScale,
         child: _selectStartPad(),
+        onMoved: settings.setSelectStartCenter,
+        onScaled: settings.setSelectStartScale,
       ),
+      if (showTurbo)
+        _place(
+          canvas: canvas,
+          center: settings.turboCenter,
+          baseBox: Size(turboWidth, 60),
+          scale: settings.turboScale,
+          child: _turboPad(),
+          onMoved: settings.setTurboCenter,
+          onScaled: settings.setTurboScale,
+        ),
     ];
+    return items;
   }
 
   Widget _abPad() {
@@ -556,17 +643,44 @@ class _PageScreenState extends State<PageScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         PadButton(
-          label: 'SELECT',
-          width: 74,
+          label: (_editingLayout) ? 'MODE' : 'SETTINGS',
+          width: 75,
           height: 32,
+          fontSize: (_editingLayout) ? 13 : 10,
           onChanged: (pressed) => _onButton(Controller.buttonSelect, pressed),
         ),
         SizedBox(width: gap),
         PadButton(
           label: 'START',
-          width: 74,
+          width: 75,
           height: 32,
           onChanged: (pressed) => _onButton(Controller.buttonStart, pressed),
+        ),
+      ],
+    );
+  }
+
+  Widget _turboPad() {
+    final gap = ControlSettings.instance.turboGap;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PadButton(
+          label: 'B',
+          idleColor: const Color(0xFFB71C1C),
+          activeColor: const Color(0xFFFF5252),
+          foregroundColor: Colors.white,
+          activeForegroundColor: Colors.white,
+          onChanged: (_) {},
+        ),
+        SizedBox(width: gap),
+        PadButton(
+          label: 'A',
+          idleColor: const Color(0xFFB71C1C),
+          activeColor: const Color(0xFFFF5252),
+          foregroundColor: Colors.white,
+          activeForegroundColor: Colors.white,
+          onChanged: (_) {},
         ),
       ],
     );
@@ -578,6 +692,8 @@ class _PageScreenState extends State<PageScreen> {
     required Size baseBox,
     required double scale,
     required Widget child,
+    required void Function(Offset) onMoved,
+    required void Function(double) onScaled,
   }) {
     final box = Size(baseBox.width * scale, baseBox.height * scale);
     final halfW = box.width / 2;
@@ -590,15 +706,57 @@ class _PageScreenState extends State<PageScreen> {
         .toDouble();
     final cx = (center.dx * canvas.width).clamp(halfW, maxX).toDouble();
     final cy = (center.dy * canvas.height).clamp(halfH, maxY).toDouble();
+    final topLeft = Offset(cx - halfW, cy - halfH);
+
+    final content = Center(
+      child: Transform.scale(scale: scale, child: child),
+    );
 
     return Positioned(
-      left: cx - halfW,
-      top: cy - halfH,
+      left: topLeft.dx,
+      top: topLeft.dy,
       width: box.width,
       height: box.height,
-      child: Center(
-        child: Transform.scale(scale: scale, child: child),
-      ),
+      child: _editingLayout
+          ? GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onScaleStart: (_) => _gestureStartScale = scale,
+              onScaleUpdate: (details) {
+                final maxScale = math.max(
+                  ControlSettings.minControlScale,
+                  math.min(
+                    ControlSettings.maxControlScale,
+                    math.min(
+                      canvas.width / baseBox.width,
+                      canvas.height / baseBox.height,
+                    ),
+                  ),
+                );
+                final nextScale = (_gestureStartScale * details.scale)
+                    .clamp(ControlSettings.minControlScale, maxScale)
+                    .toDouble();
+                if ((nextScale - scale).abs() > 0.001) onScaled(nextScale);
+                _dragCluster(
+                  center,
+                  details.focalPointDelta,
+                  canvas,
+                  box,
+                  onMoved,
+                );
+              },
+              onScaleEnd: (_) => ControlSettings.instance.savePositions(),
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.black.withAlpha(40),
+                    border: Border.all(color: Colors.white54, width: 2),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: content,
+                ),
+              ),
+            )
+          : content,
     );
   }
 }
