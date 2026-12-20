@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## Unreleased
+## v0.1.2 - 2026-12-20
 
 ### Changed
 - The app now opens directly on the page 1 game selection instead of the page list.
